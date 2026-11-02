@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.local
+*.log
+coverage/
+test-results/
+playwright-report/
+/data/
+/backups/
+.claude/settings.local.json
