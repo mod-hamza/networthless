@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: networthless
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-networthless}
+      POSTGRES_DB: networthless
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U networthless -d networthless"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://networthless:${POSTGRES_PASSWORD:-networthless}@db:5432/networthless
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      MASTER_KEY: ${MASTER_KEY:-}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

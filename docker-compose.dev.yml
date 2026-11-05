@@ -1,0 +1,22 @@
+name: networthless-dev
+# Dev database only. The app runs on the host (pnpm dev). Host port 5433.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: networthless
+      POSTGRES_PASSWORD: networthless
+      POSTGRES_DB: networthless
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+      - ./scripts/dev-db-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U networthless -d networthless"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata-dev:

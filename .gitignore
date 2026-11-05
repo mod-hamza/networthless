@@ -9,3 +9,7 @@ playwright-report/
 /data/
 /backups/
 .claude/settings.local.json
+.next/
+next-env.d.ts
+*.tsbuildinfo
+dist-migrate/
