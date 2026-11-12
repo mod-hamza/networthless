@@ -59,3 +59,20 @@
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` (unit), `pnpm test:int` (integration; drops and re-migrates `networthless_test` each run), `pnpm build`.
 - Gate before finishing any task: typecheck + lint + test + test:int + build all pass.
 - Production: `docker compose up -d --build` (app runs migrations on start, behind `pg_advisory_lock`).
+
+## Tables (all in `src/db/schema/`, all re-exported from `index.ts`; migrations 0001 + 0002 pre-create everything)
+- Helpers: `_helpers.ts` (id/createdAt/updatedAt/deletedAt), `_cols.ts` (`householdId()`, `minor(name)` bigint money, `bytea` encrypted blob, `FX_SOURCES`).
+- `identity.ts`: user, household (+trash_retention_days 30, agent_log_retention_days 180), household_member, session, login_attempt, api_token. `money.ts`: currency, fx_rate. `audit.ts`: change_set, change_record.
+- `accounts.ts`: account (loan/card detail, agent_visible, include_in_net_worth).
+- `categorization.ts`: category, tag, payee, payee_alias, rule, categorization_feedback, duplicate_candidate, anomaly_alert.
+- `shared.ts`: contact, project (exclude_from_budgets), shared_expense, shared_expense_share, settlement.
+- `transactions.ts`: transaction, transaction_split, transaction_tag. Trigram GIN indexes (payee.name, transaction.raw_payee, transaction.notes) live in custom migration 0002.
+- `budgets.ts`: budget, budget_category, budget_allocation, budget_move, budget_period_snapshot.
+- `recurring.ts`: recurring_template, recurring_occurrence, bill, subscription, subscription_price, installment_plan, installment_payment.
+- `income.ts`: income_source, allocation_rule (targets jsonb).
+- `planning.ts`: goal, goal_contribution, holding, price_point, asset_value, scenario, debt_plan, account_balance_snapshot.
+- `notifications.ts`: notification, notification_channel, notification_route, notification_delivery.
+- `reporting.ts`: saved_view, report_definition, dashboard_layout, user_preference, transaction_template, custom_field_definition.
+- `agent.ts`: agent_settings, agent_run, agent_tool_call, pending_approval, telegram_link, llm_provider_config (agent|categorization|ocr), provider_config (ocr|stt|fx), llm_usage.
+- `ops.ts`: backup_run, attachment, totp_secret, recovery_code, job_log.
+- Notes: bigint defaults use sql`0` (drizzle-kit cannot serialize 0n). Circular FKs are plain uuid without FK: transaction.recurring_occurrence_id, transaction.attachment_id, attachment.transaction_id, shared_expense.transaction_id, settlement.transaction_id, account.loan_funding_account_id. Enum const arrays are exported next to each table.

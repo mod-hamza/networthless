@@ -25,6 +25,8 @@ export const household = pgTable("household", {
   timezone: text("timezone").notNull().default("UTC"),
   /** 0 = Sunday ... 6 = Saturday */
   firstDayOfWeek: integer("first_day_of_week").notNull().default(1),
+  trashRetentionDays: integer("trash_retention_days").notNull().default(30),
+  agentLogRetentionDays: integer("agent_log_retention_days").notNull().default(180),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: deletedAt(),
