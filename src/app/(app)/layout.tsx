@@ -1,4 +1,6 @@
 import { LogOutIcon } from "lucide-react";
+import { AppShellClient } from "@/components/app-shell-client";
+import { PageTransition } from "@/components/motion";
 import { BottomNav, SidebarNav } from "@/components/nav";
 import { PrivacyToggle } from "@/components/privacy-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -37,9 +39,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 md:p-8 md:pb-8">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 md:p-8 md:pb-8"><PageTransition>{children}</PageTransition></main>
       </div>
       <BottomNav />
+      <AppShellClient />
     </div>
   );
 }

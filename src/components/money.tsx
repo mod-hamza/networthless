@@ -36,7 +36,9 @@ export function Money({
   const masked = !hydrated || hidden;
   return (
     <span className={cn("tabular-nums", className)} suppressHydrationWarning>
-      {masked ? "••••" : format(minor, { code: currency, decimals }, { signDisplay: signed ? "exceptZero" : "auto" })}
+      <span key={masked ? "m" : "v"} className={hydrated ? "nw-money-swap" : undefined}>
+        {masked ? "••••" : format(minor, { code: currency, decimals }, { signDisplay: signed ? "exceptZero" : "auto" })}
+      </span>
     </span>
   );
 }

@@ -82,3 +82,25 @@
     font-family: var(--font-sans);
   }
 }
+
+@keyframes nw-blur-in {
+  from {
+    filter: blur(6px);
+    opacity: 0.4;
+  }
+  to {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+.nw-money-swap {
+  display: inline-block;
+  animation: nw-blur-in 0.28s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nw-money-swap {
+    animation: none;
+  }
+}
