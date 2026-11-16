@@ -23,6 +23,18 @@ export type ServiceDef<S extends z.ZodType, R> = {
   handler: (ctx: Context, input: z.output<S>, tx: Tx, helpers: Helpers) => Promise<R>;
 };
 
+/** jsonb cannot hold bigint or Buffer; snapshot as strings and drop encrypted blobs. */
+function toJsonSafe(value: unknown): unknown {
+  if (value == null) return null;
+  return JSON.parse(
+    JSON.stringify(value, (_k, v) => {
+      if (typeof v === "bigint") return v.toString();
+      if (v && typeof v === "object" && v.type === "Buffer") return "[binary]";
+      return v;
+    }),
+  );
+}
+
 /** Swappable for tests that want a different db. Services use the shared client by default. */
 let activeDb: Db | null = null;
 export function setServiceDb(d: Db | null) {
@@ -61,8 +73,8 @@ export function defineService<S extends z.ZodType, R>(def: ServiceDef<S, R>) {
             entity,
             entityId,
             op,
-            before: before ?? null,
-            after: after ?? null,
+            before: toJsonSafe(before),
+            after: toJsonSafe(after),
             actor: ctx.actor,
           });
         },
