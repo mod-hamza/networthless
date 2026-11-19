@@ -26,8 +26,27 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       MASTER_KEY: ${MASTER_KEY:-}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      ATTACHMENTS_DIR: /data/attachments
+    volumes:
+      - attachments:/data/attachments
     ports:
       - "3000:3000"
 
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://networthless:${POSTGRES_PASSWORD:-networthless}@db:5432/networthless
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_CRON: "${BACKUP_CRON:-0 3 * * *}"
+    volumes:
+      - backups:/backups
+      - attachments:/data/attachments
+
 volumes:
   pgdata:
+  backups:
+  attachments:
