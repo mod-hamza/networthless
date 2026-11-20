@@ -1,6 +1,23 @@
 "use client";
 
-import { LayoutDashboardIcon } from "lucide-react";
+import {
+  ArrowLeftRightIcon,
+  BotIcon,
+  CalendarClockIcon,
+  ChartPieIcon,
+  FolderTreeIcon,
+  GoalIcon,
+  HandCoinsIcon,
+  InboxIcon,
+  LandmarkIcon,
+  LayoutDashboardIcon,
+  MenuIcon,
+  PiggyBankIcon,
+  SettingsIcon,
+  SparklesIcon,
+  TrendingUpIcon,
+  WalletIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,7 +25,29 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 /** Add one entry per top-level section as phases land. */
-export const NAV_ITEMS = [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon }] as const;
+// `mobile: true` items show in the bottom nav; the rest live under /more on phones.
+export const NAV_ITEMS = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon, mobile: true },
+  { href: "/transactions", label: "Transactions", icon: ArrowLeftRightIcon, mobile: true },
+  { href: "/accounts", label: "Accounts", icon: WalletIcon, mobile: true },
+  { href: "/budgets", label: "Budgets", icon: PiggyBankIcon, mobile: true },
+  { href: "/review", label: "Review", icon: InboxIcon, mobile: false },
+  { href: "/recurring", label: "Recurring", icon: CalendarClockIcon, mobile: false },
+  { href: "/goals", label: "Goals", icon: GoalIcon, mobile: false },
+  { href: "/planning", label: "Planning", icon: TrendingUpIcon, mobile: false },
+  { href: "/shared", label: "Shared", icon: HandCoinsIcon, mobile: false },
+  { href: "/reports", label: "Reports", icon: ChartPieIcon, mobile: false },
+  { href: "/organize", label: "Organize", icon: FolderTreeIcon, mobile: false },
+  { href: "/rules", label: "Rules", icon: SparklesIcon, mobile: false },
+  { href: "/agent", label: "Agent", icon: BotIcon, mobile: false },
+  { href: "/net-worth", label: "Net worth", icon: LandmarkIcon, mobile: false },
+  { href: "/settings", label: "Settings", icon: SettingsIcon, mobile: false },
+] as const;
+
+const BOTTOM_ITEMS = [
+  ...NAV_ITEMS.filter((i) => i.mobile),
+  { href: "/more", label: "More", icon: MenuIcon, mobile: true },
+] as const;
 
 export function SidebarNav() {
   const pathname = usePathname();
@@ -51,7 +90,7 @@ export function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       aria-label="Main"
     >
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+      {BOTTOM_ITEMS.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
