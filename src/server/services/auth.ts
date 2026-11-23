@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { household, householdMember, session, user } from "@/db/schema/identity";
 import { currency } from "@/db/schema/money";
+import { totpSecret } from "@/db/schema/ops";
+import { signPayload } from "@/lib/crypto";
 import { isValidTimezone } from "@/lib/dates";
 import type { Context } from "../context";
 import { ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError, ValidationError } from "../errors";
@@ -32,7 +34,7 @@ const registerInput = z.object({
   timezone: z.string().default("UTC"),
 });
 
-async function createSession(userId: string, householdId: string, meta: RequestMeta): Promise<NewSession> {
+export async function createSession(userId: string, householdId: string, meta: RequestMeta): Promise<NewSession> {
   const token = newToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
   await db.insert(session).values({
@@ -77,15 +79,34 @@ export async function register(rawInput: z.input<typeof registerInput>, meta: Re
 
 const loginInput = z.object({ email: z.string().trim().toLowerCase().max(320), password: z.string().min(1).max(256) });
 
+export const LOGIN_CHALLENGE_PURPOSE = "login2fa";
+export const LOGIN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+export type LoginChallenge = { needs2fa: true; challengeToken: string };
+
+/** First household this user belongs to (v1 has exactly one). */
+export async function pickHousehold(userId: string): Promise<string> {
+  const [m] = await db
+    .select({ householdId: householdMember.householdId })
+    .from(householdMember)
+    .innerJoin(household, eq(household.id, householdMember.householdId))
+    .where(and(eq(householdMember.userId, userId), isNull(household.deletedAt)))
+    .orderBy(householdMember.createdAt)
+    .limit(1);
+  if (!m) throw new ForbiddenError("This account has no household");
+  return m.householdId;
+}
+
 /**
- * Pre-auth login. Rate limited + progressive lockout per email and per IP.
+ * Pre-auth password step. Rate limited + progressive lockout per email and per IP.
+ * Returns a session, or a short-lived signed challenge when the user has TOTP 2FA enabled
+ * (finish with `verifyLogin2fa` in security.ts).
  * `currentToken`: an existing session cookie to revoke (session rotation).
  */
-export async function login(
+export async function loginPassword(
   rawInput: z.input<typeof loginInput>,
   meta: RequestMeta = {},
   currentToken?: string | null,
-): Promise<NewSession> {
+): Promise<NewSession | LoginChallenge> {
   const parsed = loginInput.safeParse(rawInput);
   if (!parsed.success) throw new ValidationError("Enter your email and password");
   const { email, password } = parsed.data;
@@ -100,19 +121,34 @@ export async function login(
     throw new UnauthenticatedError("Wrong email or password");
   }
 
-  // Pick the first household this user belongs to (v1 has exactly one).
-  const [m] = await db
-    .select({ householdId: householdMember.householdId })
-    .from(householdMember)
-    .innerJoin(household, eq(household.id, householdMember.householdId))
-    .where(and(eq(householdMember.userId, u.id), isNull(household.deletedAt)))
-    .orderBy(householdMember.createdAt)
-    .limit(1);
-  if (!m) throw new ForbiddenError("This account has no household");
+  const householdId = await pickHousehold(u.id);
 
   await recordLoginAttempt(email, ip, true);
+
+  const [totp] = await db
+    .select({ id: totpSecret.id })
+    .from(totpSecret)
+    .where(and(eq(totpSecret.userId, u.id), isNotNull(totpSecret.confirmedAt)));
+  if (totp) {
+    return {
+      needs2fa: true,
+      challengeToken: signPayload(LOGIN_CHALLENGE_PURPOSE, { userId: u.id }, LOGIN_CHALLENGE_TTL_MS),
+    };
+  }
+
   if (currentToken) await logout(currentToken);
-  return createSession(u.id, m.householdId, meta);
+  return createSession(u.id, householdId, meta);
+}
+
+/** Password-only login. Throws when the account has 2FA enabled; use `loginPassword` + `verifyLogin2fa` for that. */
+export async function login(
+  rawInput: z.input<typeof loginInput>,
+  meta: RequestMeta = {},
+  currentToken?: string | null,
+): Promise<NewSession> {
+  const r = await loginPassword(rawInput, meta, currentToken);
+  if ("needs2fa" in r) throw new UnauthenticatedError("Two-factor code required");
+  return r;
 }
 
 export async function logout(token: string): Promise<void> {

@@ -107,10 +107,6 @@ function divHalfEven(a: bigint, b: bigint): bigint {
   return neg ? -q : q;
 }
 
-function rows<T>(r: unknown): T[] {
-  return (Array.isArray(r) ? r : ((r as { rows?: T[] }).rows ?? [])) as T[];
-}
-
 /** Half-even rounding of a numeric SQL expression to an integer. */
 function halfEven(x: SQL): SQL {
   return sql`(case when abs((${x}) - trunc(${x})) = 0.5 then 2 * round((${x}) / 2) else round(${x}) end)`;
