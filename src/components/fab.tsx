@@ -44,7 +44,7 @@ export function Fab() {
             <SheetTitle>Quick add</SheetTitle>
             <SheetDescription>Log it before you forget you spent it.</SheetDescription>
           </SheetHeader>
-          <QuickAddSlot />
+          <QuickAddSlot onDone={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
     </>
