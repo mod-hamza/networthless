@@ -1,4 +1,5 @@
 import { LogOutIcon } from "lucide-react";
+import { redirect } from "next/navigation";
 import { AppShellClient } from "@/components/app-shell-client";
 import { PageTransition } from "@/components/motion";
 import { BottomNav, SidebarNav } from "@/components/nav";
@@ -7,12 +8,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { getContext } from "@/server/auth/session";
 import { getHousehold } from "@/server/services/household";
+import { getOnboardingState } from "@/server/services/onboarding";
 import { logoutAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
+  if (!(await getOnboardingState(ctx, {})).completed) redirect("/onboarding");
   const household = await getHousehold(ctx, {});
 
   return (
