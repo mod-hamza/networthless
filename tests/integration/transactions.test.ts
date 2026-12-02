@@ -11,6 +11,7 @@ import { fxRate } from "@/db/schema/money";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { resolveRate } from "@/server/fx-lookup";
 import type { Context } from "@/server/context";
+import { createBudget, getBudgetStatus, setAllocation, setBudgetCategory } from "@/server/services/budgets";
 import {
   bulkUpdate,
   confirmDraft,
@@ -354,5 +355,26 @@ describe("transactions: agent hidden accounts", () => {
     await expect(deleteTransaction(agent, { id: th.id })).rejects.toThrow(NotFoundError);
     // user ctx still sees both
     expect((await listTransactions(ctx, {})).total).toBe(2);
+  });
+});
+
+describe("transactions: budget snapshot invalidation", () => {
+  it("backdated edit changes budget status of later periods", async () => {
+    const { ctx } = await makeUser();
+    const a = await mkAccount(ctx);
+    const c = await mkCategory(ctx, "Fun");
+    const b = await createBudget(ctx, { name: "Monthly", method: "limits", periodType: "monthly" });
+    await setBudgetCategory(ctx, { budgetId: b.id, categoryId: c.id, rolloverMode: "carry_both" });
+    for (const p of ["2026-01-01", "2026-02-01"]) {
+      await setAllocation(ctx, { budgetId: b.id, categoryId: c.id, periodStart: p, amount: 10000n });
+    }
+    const t = await createTransaction(ctx, { accountId: a.id, date: "2026-02-10", amount: -2000, categoryId: c.id });
+    const avail = async () =>
+      (await getBudgetStatus(ctx, { budgetId: b.id, periodStart: "2026-02-01" })).categories.find((x) => x.categoryId === c.id)!.available;
+    expect(await avail()).toBe(18000n); // 10000 carried + 10000 - 2000
+    await updateTransaction(ctx, { id: t.id, date: "2026-01-20" });
+    expect(await avail()).toBe(20000n - 2000n); // moved to Jan: carry 8000 + 10000
+    await updateTransaction(ctx, { id: t.id, amount: -5000 });
+    expect(await avail()).toBe(15000n);
   });
 });

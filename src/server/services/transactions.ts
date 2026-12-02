@@ -15,6 +15,7 @@ import type { Context } from "../context";
 import { resolveRate, toBase } from "../fx-lookup";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { defineService, type Helpers } from "../service";
+import { invalidateBudgetSnapshots } from "./budgets";
 
 /* ------------------------------------------------------------------ */
 /* shared zod bits                                                     */
@@ -316,6 +317,7 @@ async function insertTransaction(tx: Tx, ctx: Context, helpers: Helpers, n: NewT
   if (n.tagIds.length) await setTags(tx, ctx, row.id, n.tagIds, false);
   const full = await loadFull(tx, ctx, row.id);
   await helpers.record("transaction", row.id, "create", null, full);
+  await invalidateBudgetSnapshots(tx, ctx.householdId, n.date);
   return row.id;
 }
 
@@ -346,6 +348,14 @@ async function softDeleteRows(tx: Tx, ctx: Context, helpers: Helpers, rows: Row[
       .returning();
     await helpers.record("transaction", before.id, "delete", before, after);
   }
+  await invalidateFrom(tx, ctx, rows);
+}
+
+/** Drop budget snapshots from the earliest affected transaction date. */
+async function invalidateFrom(tx: Tx, ctx: Context, rows: { date: string }[], extra: string[] = []) {
+  const dates = [...rows.map((r) => r.date), ...extra];
+  if (dates.length === 0) return;
+  await invalidateBudgetSnapshots(tx, ctx.householdId, dates.reduce((a, b) => (a < b ? a : b)));
 }
 
 /* ------------------------------------------------------------------ */
@@ -572,6 +582,7 @@ export const updateTransaction = defineService({
 
     const after = await loadFull(tx, ctx, input.id);
     await helpers.record("transaction", input.id, "update", beforeFull, after);
+    await invalidateFrom(tx, ctx, [{ date: cur.date }, { date }]);
     return after;
   },
 });
@@ -617,6 +628,7 @@ export const restoreTransaction = defineService({
         .returning();
       await helpers.record("transaction", before.id, "restore", before, after);
     }
+    await invalidateFrom(tx, ctx, group);
     return { restored: group.map((r) => r.id) };
   },
 });
@@ -1008,6 +1020,7 @@ export const bulkUpdate = defineService({
       if (set.addTagIds?.length) await setTags(tx, ctx, before.id, set.addTagIds, false);
       await helpers.record("transaction", before.id, "update", before, { ...after, bulkSet: set });
     }
+    await invalidateFrom(tx, ctx, rows);
     return { updated, skipped };
   },
 });
@@ -1087,6 +1100,7 @@ export const confirmDraft = defineService({
       .where(and(eq(transaction.id, input.id), eq(transaction.householdId, ctx.householdId)));
     const after = await loadFull(tx, ctx, input.id);
     await helpers.record("transaction", input.id, "update", before, after);
+    await invalidateFrom(tx, ctx, [{ date: before.date }]);
     return after;
   },
 });
