@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppShellClient } from "@/components/app-shell-client";
 import { GlobalSearch } from "@/components/global-search";
+import { NotificationBell } from "@/components/notification-bell";
 import { PageTransition } from "@/components/motion";
 import { BottomNav, SidebarNav } from "@/components/nav";
 import { PrivacyToggle } from "@/components/privacy-toggle";
@@ -38,6 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span className="hidden truncate text-sm text-muted-foreground md:block">{household.name}</span>
           <div className="flex items-center gap-1">
             <GlobalSearch />
+            <NotificationBell />
             <PrivacyToggle />
             <ThemeToggle />
             <form action={logoutAction}>
