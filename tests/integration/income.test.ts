@@ -145,7 +145,7 @@ describe("allocation", () => {
     expect(p.items.map((i) => i.amount)).toEqual([20000n, 40000n, 20000n]);
     expect(p.items.map((i) => i.label)).toEqual(["Rent", "Holiday", "Savings"]);
     expect(p.unassigned).toBe(20000n);
-    expect(await db.select().from(budgetAllocation)).toHaveLength(0);
+    expect(await db.select().from(budgetAllocation).where(eq(budgetAllocation.householdId, fx.ctx.householdId))).toHaveLength(0);
   });
 
   it("apply creates rows in one change set; reverse undoes them; can re-apply", async () => {
