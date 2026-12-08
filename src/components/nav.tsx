@@ -2,7 +2,9 @@
 
 import {
   ArrowLeftRightIcon,
+  BanknoteIcon,
   BotIcon,
+  BriefcaseIcon,
   CalendarClockIcon,
   ChartPieIcon,
   FolderTreeIcon,
@@ -33,9 +35,11 @@ export const NAV_ITEMS = [
   { href: "/budgets", label: "Budgets", icon: PiggyBankIcon, mobile: true },
   { href: "/review", label: "Review", icon: InboxIcon, mobile: false },
   { href: "/recurring", label: "Recurring", icon: CalendarClockIcon, mobile: false },
+  { href: "/income", label: "Income", icon: BanknoteIcon, mobile: false },
   { href: "/goals", label: "Goals", icon: GoalIcon, mobile: false },
   { href: "/planning", label: "Planning", icon: TrendingUpIcon, mobile: false },
   { href: "/shared", label: "Shared", icon: HandCoinsIcon, mobile: false },
+  { href: "/projects", label: "Projects", icon: BriefcaseIcon, mobile: false },
   { href: "/reports", label: "Reports", icon: ChartPieIcon, mobile: false },
   { href: "/organize", label: "Organize", icon: FolderTreeIcon, mobile: false },
   { href: "/rules", label: "Rules", icon: SparklesIcon, mobile: false },
