@@ -50,7 +50,9 @@ describe("subscriptions", () => {
     const prices = await getSubscriptionPrices(ctx, { id: s.id });
     expect(prices.map((p) => p.amount)).toEqual([1099n, 1199n]);
 
-    let { items, totals } = await listSubscriptions(ctx, {});
+    const listed = await listSubscriptions(ctx, {});
+    const items = listed.items;
+    let totals = listed.totals;
     expect(items).toHaveLength(2);
     expect(totals.USD).toEqual({ monthly: 1199n + 1000n, yearly: 1199n * 12n + 12000n });
     expect(items.find((i) => i.name === "Spotify")?.nextChargeDate).toBe(today);
