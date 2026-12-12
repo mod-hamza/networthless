@@ -1,3 +1,4 @@
+import { snapshotAllHouseholds } from "@/server/services/networth";
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { household } from "@/db/schema/identity";
@@ -154,3 +155,7 @@ register("installments.archive", JOBS["installments.archive"], () =>
 
 // Global (not per household): delivery rows already carry their household.
 register("notify.deliver", JOBS["notify.deliver"], () => deliverPending());
+
+register("networth.snapshot", "30 0 * * *", async () => {
+  await snapshotAllHouseholds();
+});
