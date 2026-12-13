@@ -1,5 +1,7 @@
 import { databaseUrl } from "@/db";
 import "./handlers";
+import { registerIntelJobs } from "./intel";
+registerIntelJobs();
 import { register, registry, type JobDef, type JobHandler } from "./registry";
 
 export { register };
