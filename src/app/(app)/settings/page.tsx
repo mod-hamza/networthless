@@ -1,4 +1,4 @@
-import { DatabaseIcon, FlaskConicalIcon, HomeIcon, PaletteIcon, ShieldIcon, Trash2Icon, type LucideIcon } from "lucide-react";
+import { DatabaseIcon, FlaskConicalIcon, HomeIcon, PaletteIcon, ShieldIcon, Trash2Icon, type LucideIcon, BellIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +9,8 @@ const CARDS: { href: string; title: string; body: string; icon: LucideIcon }[] =
   { href: "/settings/household", title: "Household", body: "Name, base currency, time zone, first day of week.", icon: HomeIcon },
   { href: "/settings/appearance", title: "Appearance", body: "Theme and privacy defaults.", icon: PaletteIcon },
   { href: "/settings/security", title: "Security", body: "Two-factor, sessions and API tokens.", icon: ShieldIcon },
+  { href: "/settings/providers", title: "AI providers", body: "Bring your own key. Pick models and what data may leave.", icon: SparklesIcon },
+  { href: "/settings/notifications", title: "Notifications", body: "Telegram, Discord, ntfy, webhooks and quiet hours.", icon: BellIcon },
   { href: "/settings/data", title: "Data", body: "Export your data and check backups.", icon: DatabaseIcon },
   { href: "/settings/demo", title: "Demo mode", body: "Explore with fake data. Your real data stays put.", icon: FlaskConicalIcon },
   { href: "/trash", title: "Trash", body: "Restore things you deleted in a hurry.", icon: Trash2Icon },
