@@ -16,6 +16,10 @@ RUN pnpm build
 # Production image: standalone server + migrate script (needs tsx + drizzle deps, kept via full node_modules for simplicity of the migrate step).
 FROM base AS runner
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+# Chromium for PDF export (src/server/pdf.ts, playwright-core). Without it the PDF routes answer 501.
+RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation \
+ && rm -rf /var/lib/apt/lists/*
+ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 RUN useradd --system --uid 1001 app
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
