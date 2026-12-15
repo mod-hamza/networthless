@@ -26,8 +26,8 @@ vi.mock("@/server/permissions", async (importOriginal) => {
   return {
     ...real,
     checkPermission: (ctx: Context, action: string) => {
-      if (perm.allowAgent && ctx.actor === "agent") return;
-      real.checkPermission(ctx, action);
+      if (perm.allowAgent && ctx.actor === "agent") return undefined;
+      return real.checkPermission(ctx, action);
     },
   };
 });

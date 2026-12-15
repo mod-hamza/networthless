@@ -5,7 +5,10 @@ import { changeRecord, changeSet } from "@/db/schema/audit";
 import type { Op } from "@/db/schema/audit";
 import { WRITE_ROLES, type Context } from "./context";
 import { ForbiddenError, ValidationError } from "./errors";
-import { checkPermission } from "./permissions";
+import { isDestructiveAction } from "./agent/matrix";
+import { getRunState } from "./agent/run-state";
+import { consumeApproval, loadPolicy, type AgentPolicy } from "./agent/store";
+import { ApprovalRequiredError, checkPermission, type AgentExt } from "./permissions";
 
 export type Helpers = {
   /** Write a change_record (and lazily the parent change_set). Call once per entity mutated. */
@@ -50,10 +53,24 @@ export function defineService<S extends z.ZodType, R>(def: ServiceDef<S, R>) {
     if (def.write && !WRITE_ROLES.includes(ctx.role)) {
       throw new ForbiddenError("Your role cannot make changes");
     }
-    checkPermission(ctx, def.action);
+    const perm = await checkPermission(ctx, def.action);
+    const ext = ctx as Context & AgentExt;
+    const isAgent = ctx.actor === "agent";
+    const approved = perm?.approved === true;
+    const runState = isAgent && ext.runId ? getRunState(ext.runId) : undefined;
+    let policy: AgentPolicy | null = null;
+    const getPolicy = async () => (policy ??= await loadPolicy(ctx.householdId));
+
+    // Untrusted-read guard: destructive calls after reading user-controlled text need a human.
+    if (isAgent && !approved && runState?.untrustedRead && isDestructiveAction(def.action)) {
+      if ((await getPolicy()).untrustedConfirm) throw new ApprovalRequiredError(def.action, "untrusted");
+    }
+    let counted = 0;
+    const bulkLimit = isAgent && !approved && runState ? (await getPolicy()).bulkLimit : null;
 
     const d = activeDb ?? defaultDb;
-    return d.transaction(async (tx) => {
+    try {
+      return await d.transaction(async (tx) => {
       // Scope for any RLS policy / audit trigger added later. Transaction-local.
       await tx.execute(sql`select set_config('app.household_id', ${ctx.householdId}, true)`);
 
@@ -66,6 +83,17 @@ export function defineService<S extends z.ZodType, R>(def: ServiceDef<S, R>) {
               .values({ householdId: ctx.householdId, actor: ctx.actor, userId: ctx.userId, label: def.name })
               .returning({ id: changeSet.id });
             changeSetId = cs.id;
+            if (isAgent) ext.onChangeSet?.(cs.id);
+          }
+          if (bulkLimit !== null && runState) {
+            if (op === "delete" && runState.untrustedRead && (await getPolicy()).untrustedConfirm) {
+              throw new ApprovalRequiredError(def.action, "untrusted");
+            }
+            if (runState.changed + 1 > bulkLimit) {
+              throw new ApprovalRequiredError(def.action, "bulk", { count: runState.changed + 1, limit: bulkLimit });
+            }
+            runState.changed += 1;
+            counted += 1;
           }
           await tx.insert(changeRecord).values({
             householdId: ctx.householdId,
@@ -79,8 +107,14 @@ export function defineService<S extends z.ZodType, R>(def: ServiceDef<S, R>) {
           });
         },
       };
-      return def.handler(ctx, parsed.data, tx, helpers);
-    });
+      const out = await def.handler(ctx, parsed.data, tx, helpers);
+      if (isAgent && approved && ext.approvalId) await consumeApproval(tx, ctx.householdId, ext.approvalId);
+      return out;
+      });
+    } catch (e) {
+      if (runState && counted > 0) runState.changed -= counted;
+      throw e;
+    }
   };
-  return Object.assign(run, { serviceName: def.name, action: def.action });
+  return Object.assign(run, { serviceName: def.name, action: def.action, write: def.write, inputSchema: def.input as S });
 }
