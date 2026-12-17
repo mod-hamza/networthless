@@ -13,3 +13,9 @@ playwright-report/
 next-env.d.ts
 *.tsbuildinfo
 dist-migrate/
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

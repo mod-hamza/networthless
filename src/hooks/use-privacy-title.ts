@@ -14,16 +14,15 @@ export function usePrivacyTitle(): void {
     const titleEl = document.querySelector("title");
     if (!titleEl) return;
     let original = document.title;
-    let applying = false;
+    let lastMasked = "";
     const mask = () => {
-      applying = true;
-      document.title = original.replace(AMOUNT, "••••");
-      applying = false;
+      lastMasked = original.replace(AMOUNT, "••••");
+      if (document.title !== lastMasked) document.title = lastMasked;
     };
     if (!hidden) return;
     mask();
     const obs = new MutationObserver(() => {
-      if (applying) return;
+      if (document.title === lastMasked) return;
       original = document.title;
       mask();
     });

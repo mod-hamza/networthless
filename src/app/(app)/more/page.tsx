@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { NAV_ITEMS } from "@/components/nav";
 import { PageHeader } from "@/components/page-header";
