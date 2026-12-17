@@ -8,7 +8,7 @@ const NAV_HREFS = [...fs.readFileSync(path.resolve("src/components/nav.tsx"), "u
 
 // Nav entries whose page is not built yet (Phase 5). Remove when /agent lands. Sidebar prefetch of these
 // also logs a 404 resource error on every page, so that exact message is tolerated while this list is non-empty.
-const KNOWN_MISSING = ["/agent"];
+const KNOWN_MISSING: string[] = [];
 
 const BAD = /Application error|Something went wrong|This page could not be found|Internal Server Error/i;
 

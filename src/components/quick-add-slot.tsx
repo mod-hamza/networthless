@@ -2,11 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { agentStatusAction } from "@/app/(app)/agent/actions";
+import { ApprovalCard } from "@/components/agent/approval-card";
+import { MicButton } from "@/components/agent/mic-button";
+import type { ApprovalCardData } from "@/components/agent/types";
 import { Anim } from "@/components/anim/lottie";
 import { celebrate } from "@/components/celebrate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  askAgentEntry,
   createTemplateAction,
   loadQuickAddData,
   submitQuickAdd,
@@ -49,6 +54,18 @@ export function QuickAddSlot({ onDone }: Props) {
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
+  const [agentOn, setAgentOn] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [voice, setVoice] = useState(false);
+  const [preview, setPreview] = useState<ApprovalCardData | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void agentStatusAction().then((s) => alive && setAgentOn(s.masterEnabled && s.nlEntryEnabled));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -144,6 +161,24 @@ export function QuickAddSlot({ onDone }: Props) {
     afterAdd("Saved");
   }
 
+  async function askAgent() {
+    if (asking || !text.trim()) return;
+    setAsking(true);
+    setError(null);
+    setPreview(null);
+    const res = await askAgentEntry(text, voice ? "voice" : "web");
+    setAsking(false);
+    if ("error" in res) {
+      setError(res.error);
+      return;
+    }
+    if ("saved" in res) {
+      afterAdd(res.message);
+      return;
+    }
+    setPreview({ id: res.preview.id, summary: res.preview.summary, expiresAt: res.preview.expiresAt, payload: res.preview.payload });
+  }
+
   async function applyTemplate(t: TemplateView) {
     if (pending) return;
     setPending(true);
@@ -214,14 +249,39 @@ export function QuickAddSlot({ onDone }: Props) {
 
       <form onSubmit={onSubmit} className="grid gap-4 px-4" aria-label="Quick add">
         <div className="grid gap-2">
-          <Input
-            aria-label="Quick entry"
-            placeholder='coffee 15 AED yesterday @Starbucks #treat'
-            autoComplete="off"
-            value={text}
-            onChange={(e) => onTextChange(e.target.value)}
-          />
+          <div className="flex gap-2">
+            <Input
+              aria-label="Quick entry"
+              placeholder='coffee 15 AED yesterday @Starbucks #treat'
+              autoComplete="off"
+              value={text}
+              onChange={(e) => {
+                setPreview(null);
+                onTextChange(e.target.value);
+              }}
+            />
+            <MicButton
+              onText={(t) => {
+                setVoice(true);
+                onTextChange(text ? `${text} ${t}` : t);
+              }}
+            />
+            {agentOn ? (
+              <Button type="button" variant="outline" disabled={asking || !text.trim()} onClick={() => void askAgent()}>
+                {asking ? "Asking..." : "Ask agent"}
+              </Button>
+            ) : null}
+          </div>
           <ParseChips parsed={parsed} />
+          {preview ? (
+            <ApprovalCard
+              approval={preview}
+              onDecided={(_id, result) => {
+                setPreview(null);
+                if (result === "approved") afterAdd("Saved");
+              }}
+            />
+          ) : null}
         </div>
 
         <QuickAddFields

@@ -4,6 +4,11 @@ import { getContext } from "@/server/auth/session";
 import { AppError, ValidationError } from "@/server/errors";
 import type { Context } from "@/server/context";
 import { toMinor } from "@/lib/money";
+import type { ApprovalPayload } from "@/components/agent/types";
+import { runAgent } from "@/server/agent/runtime";
+import { loadPolicy } from "@/server/agent/store";
+import { getRun } from "@/server/services/agent-activity";
+import { listPending } from "@/server/services/approvals";
 import { listAccounts } from "@/server/services/accounts";
 import { listCategoryTree } from "@/server/services/categories";
 import { createTransaction } from "@/server/services/transactions";
@@ -149,6 +154,53 @@ export async function deleteTemplateAction(id: string): Promise<{ id: string } |
   const ctx = await getContext();
   try {
     return await deleteTemplate(ctx, { id });
+  } catch (e) {
+    return { error: messageFor(e) };
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/* Natural-language entry through the agent (PRD 9.7)                 */
+/* ---------------------------------------------------------------- */
+
+export type AgentEntryResult =
+  | { preview: { id: string; summary: string; expiresAt: string | null; payload: ApprovalPayload | undefined } }
+  | { saved: true; message: string }
+  | { error: string };
+
+/**
+ * Ask the agent to parse free text into one transaction. Creates are `ask` by default, so the usual
+ * result is a pending approval, returned as a preview card. Confirm with `confirmAgentEntry`.
+ */
+export async function askAgentEntry(text: string, source: "web" | "voice" = "web"): Promise<AgentEntryResult> {
+  const ctx = await getContext();
+  const entry = text.trim().slice(0, 500);
+  if (!entry) return { error: "Type something first." };
+  try {
+    const policy = await loadPolicy(ctx.householdId);
+    if (!policy.masterEnabled || !policy.nlEntryEnabled) return { error: "Agent entry is off. Turn it on in Settings > Agent." };
+    const prompt = [
+      "Quick-add entry. Parse the text below into exactly ONE transaction and call createTransaction once with a one-sentence rationale.",
+      "Resolve relative dates against today's date. Look up the account, category or payee only if you must, with the read tools. Do nothing else and do not ask follow-up questions.",
+      "If the text is not a single transaction, reply in one short sentence and call no write tool.",
+      `Entry: ${JSON.stringify(entry)}`,
+    ].join("\n");
+    const result = await runAgent({ ctx, prompt, source });
+    const approvalId = result.approvalIds[0];
+    if (approvalId) {
+      const row = (await listPending(ctx)).find((r) => r.id === approvalId);
+      if (row) {
+        return {
+          preview: { id: row.id, summary: row.summary, expiresAt: new Date(row.expiresAt).toISOString(), payload: JSON.parse(JSON.stringify(row.payload)) as ApprovalPayload },
+        };
+      }
+    }
+    if (result.status === "failed") return { error: result.error ? "The agent could not read that. Try again, or use the form." : GENERIC_ERROR };
+    if (result.status === "completed") {
+      const detail = await getRun(ctx, { id: result.runId });
+      if (detail.toolCalls.some((t) => t.tool === "createTransaction" && t.isWrite && !t.error)) return { saved: true, message: "Saved" };
+    }
+    return { error: result.answer || "The agent did not make a transaction from that. Use the form instead." };
   } catch (e) {
     return { error: messageFor(e) };
   }
