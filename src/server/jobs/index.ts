@@ -4,6 +4,8 @@ import { registerIntelJobs } from "./intel";
 registerIntelJobs();
 import { registerSummaryJobs } from "./summaries";
 registerSummaryJobs();
+import { registerReceiptJobs } from "./receipts";
+registerReceiptJobs();
 import { register, registry, type JobDef, type JobHandler } from "./registry";
 
 export { register };

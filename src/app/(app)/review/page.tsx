@@ -1,21 +1,19 @@
-import { getLookups, toRows } from "@/app/(app)/transactions/lookups";
+import { getLookups } from "@/app/(app)/transactions/lookups";
 import { PageHeader } from "@/components/page-header";
 import { ReviewList } from "@/components/transactions/review-list";
 import { getContext } from "@/server/auth/session";
-import { listTransactions } from "@/server/services/transactions";
+import { listReviewItems } from "@/server/services/receipts";
 
 export const metadata = { title: "Review" };
+export const dynamic = "force-dynamic";
 
 export default async function ReviewPage() {
   const ctx = await getContext();
-  const [lookups, result] = await Promise.all([
-    getLookups(ctx),
-    listTransactions(ctx, { status: ["draft"], includeDrafts: true, limit: 200, sortBy: "date", sortDir: "desc" }),
-  ]);
+  const [lookups, { items, processing }] = await Promise.all([getLookups(ctx), listReviewItems(ctx, {})]);
   return (
     <div className="space-y-4">
       <PageHeader title="Review" description="Drafts waiting for a human. Confirm the right ones, discard the rest." />
-      <ReviewList rows={toRows(result.items)} lookups={lookups} />
+      <ReviewList items={items} processing={processing} lookups={lookups} />
     </div>
   );
 }
