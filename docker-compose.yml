@@ -17,6 +17,10 @@ services:
   app:
     build: .
     restart: unless-stopped
+    # Pass every optional setting (TELEGRAM_*, APP_URL, JOBS_ENABLED, ...) through from .env.
+    env_file:
+      - path: .env
+        required: false
     depends_on:
       db:
         condition: service_healthy

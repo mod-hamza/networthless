@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build && pnpm build:migrate",
+    "build": "next build && pnpm build:migrate && pnpm build:cli",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts",
@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "cli": "tsx --env-file-if-exists=.env scripts/cli.ts",
+    "build:cli": "esbuild scripts/cli.ts --bundle --platform=node --format=esm --external:@node-rs/argon2 --outfile=dist-migrate/cli.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
     "build:migrate": "esbuild src/db/migrate.ts --bundle --platform=node --format=esm --outfile=dist-migrate/migrate.mjs",
     "e2e": "playwright test"
   },
