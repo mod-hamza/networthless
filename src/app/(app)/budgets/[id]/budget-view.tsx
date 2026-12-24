@@ -84,12 +84,14 @@ const GRID_FULL = "md:grid-cols-[minmax(0,1.6fr)_8rem_repeat(4,minmax(0,1fr))_au
 const GRID_TRACK = "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]";
 
 export function BudgetView({
+  initialMoves,
   status,
   options,
   prev,
   next,
   canRecalculate,
 }: {
+  initialMoves: MoveEntry[];
   status: StatusDTO;
   options: CategoryOption[];
   prev: string | null;
@@ -98,7 +100,7 @@ export function BudgetView({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [moves, setMoves] = useState<MoveEntry[]>([]);
+  const [moves, setMoves] = useState<MoveEntry[]>(initialMoves);
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveKey, setMoveKey] = useState(0);
   const [moveFrom, setMoveFrom] = useState<string | null>(null);
@@ -314,7 +316,7 @@ export function BudgetView({
             </Button>
           </div>
           {moves.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No moves this session. Moves you make here can be undone.</p>
+            <p className="text-sm text-muted-foreground">No moves this period. Moves you make here can be undone.</p>
           ) : (
             <ul className="divide-y rounded-lg border bg-card">
               {moves.map((m) => (

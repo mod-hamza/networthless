@@ -81,7 +81,9 @@ export type SaveInput = {
   fxRate?: string | null;
 };
 
-export async function saveTransactionAction(input: SaveInput): Promise<ActionResult<{ id: string }>> {
+export type SaveResult = { id: string; suggestRule: boolean; payeeName: string | null; categoryId: string | null };
+
+export async function saveTransactionAction(input: SaveInput): Promise<ActionResult<SaveResult>> {
   return run(async () => {
     const ctx = await getContext();
     const cur = await getTransaction(ctx, { id: input.id });
@@ -105,8 +107,13 @@ export async function saveTransactionAction(input: SaveInput): Promise<ActionRes
       }
       if (input.fxRate !== undefined) patch.fxRate = input.fxRate;
     }
-    await updateTransaction(ctx, patch);
-    return { id: input.id };
+    const out = await updateTransaction(ctx, patch);
+    return {
+      id: input.id,
+      suggestRule: out.suggestRule,
+      payeeName: out.payeeName,
+      categoryId: out.splits.length === 1 ? out.splits[0].categoryId : null,
+    };
   });
 }
 

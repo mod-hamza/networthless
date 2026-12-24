@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ReportChart, type ReportChartType } from "@/components/charts/report-chart";
 import { BudgetBars, DonutChart, IncomeExpenseChart, type BudgetBarLine, type DonutSlice, type IncomeExpensePointProps } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { Money } from "@/components/money";
@@ -9,11 +10,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { WidgetType } from "@/server/services/dashboard";
 import { loadSubcategoriesAction } from "@/app/(app)/dashboard/actions";
+import type { ReportResult } from "@/server/services/reports";
+import { UpcomingBillsWidget, type UpcomingBillItem } from "./widgets/upcoming-bills";
 import type { ResolvedPeriod } from "./period";
 
 export { WIDGET_META } from "./meta";
 
 export type DashboardData = {
+  /** Drafts waiting in the review queue. */
+  reviewCount: number;
+  bills: UpcomingBillItem[];
+  savedReports: { id: string; name: string; chartType: ReportChartType; result: ReportResult }[];
   base: { code: string; decimals: number };
   period: ResolvedPeriod;
   netWorth: { assets: string; liabilities: string; netWorth: string; missingRates: string[] };
@@ -180,14 +187,42 @@ function RecentWidget({ d }: { d: DashboardData }) {
   );
 }
 
-function ReviewWidget() {
-  return <StatCard label="Review queue" value={0} className="h-full" hint="Placeholder. Nothing to review, which is the best kind of queue." />;
+function ReviewWidget({ d }: { d: DashboardData }) {
+  return (
+    <StatCard
+      label="Review queue"
+      value={d.reviewCount}
+      className="h-full"
+      hint={
+        d.reviewCount === 0 ? (
+          "Nothing to review, which is the best kind of queue."
+        ) : (
+          <Link href="/review" className="text-primary underline-offset-4 hover:underline">
+            Review {d.reviewCount === 1 ? "it" : "them"}
+          </Link>
+        )
+      }
+    />
+  );
 }
 
-function BillsWidget() {
+function SavedReportsWidget({ d }: { d: DashboardData }) {
   return (
-    <Frame title="Upcoming bills">
-      <EmptyState anim="empty-wallet" className="py-4" title="No bills in sight" body="Recurring bills will appear here once they exist." />
+    <Frame title="Saved reports">
+      {d.savedReports.length === 0 ? (
+        <EmptyState anim="coin-drop" className="py-4" title="No saved reports" body="Build one under Reports and save it. It will show up here." />
+      ) : (
+        <div className="space-y-6">
+          {d.savedReports.map((r) => (
+            <div key={r.id} className="space-y-2">
+              <Link href={`/reports/${r.id}`} className="text-sm font-medium underline-offset-4 hover:underline">
+                {r.name}
+              </Link>
+              <ReportChart result={r.result} chartType={r.chartType} height={220} />
+            </div>
+          ))}
+        </div>
+      )}
     </Frame>
   );
 }
@@ -201,7 +236,8 @@ export function buildWidgetNodes(d: DashboardData): Record<WidgetType, ReactNode
     "income-expenses": <IncomeWidget d={d} />,
     "budget-bars": <BudgetWidget d={d} />,
     "recent-transactions": <RecentWidget d={d} />,
-    "review-queue": <ReviewWidget />,
-    "upcoming-bills": <BillsWidget />,
+    "review-queue": <ReviewWidget d={d} />,
+    "upcoming-bills": <UpcomingBillsWidget bills={d.bills} />,
+    "saved-reports": <SavedReportsWidget d={d} />,
   };
 }

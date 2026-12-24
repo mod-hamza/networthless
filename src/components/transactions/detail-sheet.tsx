@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/skeleton";
+import { AttachmentsPanel } from "./attachments-panel";
+import { DuplicateBanner } from "./duplicate-banner";
 import { Textarea } from "@/components/ui/textarea";
 import { format, fromMinor, toMinor } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -27,6 +29,16 @@ import type { LinkedTx, Lookups, SplitDTO, TxDetail } from "./types";
 import { cleanDecimal } from "./url";
 
 const NONE = "__none__";
+
+const SOURCE_LABELS: Record<string, string> = {
+  manual: "you",
+  rule: "a rule",
+  learned: "past corrections",
+  llm: "AI",
+  payee_default: "payee default",
+  import: "import",
+  agent: "the agent",
+};
 
 type SplitForm = { categoryId: string | null; amount: string; note: string };
 
@@ -164,7 +176,15 @@ export function DetailSheet({
         setError(r.error);
         return;
       }
-      toast.success("Transaction saved");
+      if (r.suggestRule && r.payeeName && r.categoryId) {
+        const href = `/rules?payee=${encodeURIComponent(r.payeeName)}&category=${encodeURIComponent(r.categoryId)}`;
+        toast.success("Transaction saved", {
+          description: `You keep putting ${r.payeeName} here. Want a rule?`,
+          action: { label: "Create rule", onClick: () => router.push(href) },
+        });
+      } else {
+        toast.success("Transaction saved");
+      }
       onOpenChange(false);
       router.refresh();
     });
@@ -244,6 +264,7 @@ export function DetailSheet({
         ) : null}
         {tx && form ? (
           <div className="space-y-5 px-4 pb-6">
+            {!isTransfer ? <DuplicateBanner transactionId={tx.id} decimals={decimals} onResolved={() => router.refresh()} /> : null}
             {isTransfer ? <p className="text-sm text-muted-foreground">Transfer legs only allow payee, status, tags and notes edits.</p> : null}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -307,6 +328,15 @@ export function DetailSheet({
                     ) : null}
                   </div>
                 ))}
+                {form.splits.length === 1 && tx.categorizationSource ? (
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    Category set by
+                    <Badge variant="outline">{SOURCE_LABELS[tx.categorizationSource] ?? tx.categorizationSource}</Badge>
+                    {typeof tx.categorizationConfidence === "number" ? (
+                      <span>{Math.round(tx.categorizationConfidence * 100)}% sure</span>
+                    ) : null}
+                  </p>
+                ) : null}
                 {form.splits.length > 1 ? (
                   <p className={cn("text-xs", sums.ok ? "text-muted-foreground" : "text-destructive")} role="status">
                     {sums.ok
@@ -386,6 +416,11 @@ export function DetailSheet({
                 {tx.linked.refunds.map((l) => linkRow("Refund", l))}
               </div>
             ) : null}
+
+            <div className="space-y-2">
+              <Label>Attachments</Label>
+              <AttachmentsPanel transactionId={tx.id} />
+            </div>
 
             {error ? (
               <p role="alert" className="text-sm text-destructive">

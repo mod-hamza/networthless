@@ -12,12 +12,15 @@ export function parseListParams(raw: RawParams, baseDecimals: number) {
   const set = (k: string, v: unknown) => {
     if (v !== undefined && !(Array.isArray(v) && v.length === 0)) candidate[k] = v;
   };
-  set("dateFrom", one(raw.from) || undefined);
-  set("dateTo", one(raw.to) || undefined);
-  set("accountIds", csv(one(raw.accounts)));
-  set("categoryIds", csv(one(raw.categories)));
-  set("payeeIds", csv(one(raw.payees)));
-  set("tagIds", csv(one(raw.tags)));
+  const pick = (...keys: string[]) => keys.map((k) => one(raw[k])).find((v) => v !== undefined && v !== "");
+  // Canonical names first; the dateFrom/categoryIds style is accepted too so every drill-down link works.
+  set("dateFrom", pick("from", "dateFrom"));
+  set("dateTo", pick("to", "dateTo"));
+  set("accountIds", csv(pick("accounts", "accountIds")));
+  set("categoryIds", csv(pick("categories", "categoryIds")));
+  set("payeeIds", csv(pick("payees", "payeeIds")));
+  set("tagIds", csv(pick("tags", "tagIds")));
+  set("projectId", pick("projectId", "project"));
   const status = csv(one(raw.status)).filter((s) => s === "pending" || s === "cleared");
   set("status", status);
   for (const [param, field] of [["min", "amountMin"], ["max", "amountMax"]] as const) {

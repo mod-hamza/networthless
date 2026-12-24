@@ -13,6 +13,7 @@ export const WIDGET_TYPES = [
   "recent-transactions",
   "review-queue",
   "upcoming-bills",
+  "saved-reports",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 

@@ -38,6 +38,8 @@ export type LinkedTx = {
 };
 
 export type TxDetail = Omit<TxRow, "accountName" | "tagIds"> & {
+  categorizationSource?: string | null;
+  categorizationConfidence?: number | null;
   tags: { id: string; name: string }[];
   linked: {
     transferLegs: LinkedTx[];

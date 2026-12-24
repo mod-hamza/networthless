@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { addDays } from "@/lib/engine/cal";
 import { getContext } from "@/server/auth/session";
 import { AppError, NotFoundError } from "@/server/errors";
-import { getBudgetStatus } from "@/server/services/budgets";
+import { getBudgetStatus, listBudgetMoves } from "@/server/services/budgets";
 import { listCategoryTree } from "@/server/services/categories";
 import { toStatusDTO } from "../dto";
 import { BudgetView, type CategoryOption } from "./budget-view";
@@ -32,6 +32,7 @@ export default async function BudgetPage({
     throw e;
   }
 
+  const moves = await listBudgetMoves(ctx, { budgetId: id, periodStart: status.period.start });
   const tree = await listCategoryTree(ctx, { type: "expense" });
   const options: CategoryOption[] = tree.flatMap((root) => [
     { id: root.id, name: root.name, depth: 0 },
@@ -41,6 +42,8 @@ export default async function BudgetPage({
   const fixedRange = status.periodType === "custom_range";
   return (
     <BudgetView
+      key={status.period.start}
+      initialMoves={moves.map((m) => ({ id: m.id, from: m.from, to: m.to, amount: m.amount.toString(), reason: m.reason ?? "" }))}
       status={status}
       options={options}
       prev={fixedRange ? null : addDays(status.period.start, -1)}

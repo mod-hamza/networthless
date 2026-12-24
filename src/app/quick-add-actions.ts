@@ -91,6 +91,8 @@ export type SubmitQuickAddInput = {
   date: string;
   categoryId?: string | null;
   payeeName?: string;
+  /** From #tags in the quick-add text; created when missing. */
+  tagNames?: string[];
 };
 
 export async function submitQuickAdd(input: SubmitQuickAddInput): Promise<{ id: string } | { error: string }> {
@@ -104,6 +106,7 @@ export async function submitQuickAdd(input: SubmitQuickAddInput): Promise<{ id: 
       type: input.type,
       categoryId: input.categoryId || null,
       payeeName: input.payeeName?.trim() || undefined,
+      tagNames: input.tagNames?.length ? input.tagNames : undefined,
     });
     return { id: row.id };
   } catch (e) {

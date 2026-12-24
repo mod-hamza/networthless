@@ -9,7 +9,7 @@ import { evaluate, type RuleAction, type TxFacts } from "@/lib/rules/match";
 import { featuresFor, LEARNED_THRESHOLD, scoreLearned, SUGGEST_RULE_COUNT } from "@/lib/rules/learn";
 import type { Context } from "../context";
 import { NotFoundError } from "../errors";
-import { defineService } from "../service";
+import { defineService, type Helpers } from "../service";
 import { invalidateBudgetSnapshots } from "./budgets";
 import { resolvePayee } from "./payees";
 import { loadActiveRules, toFacts } from "./rules";
@@ -159,58 +159,67 @@ async function loadTx(tx: Tx, ctx: Context, id: string) {
  * Record that the user put this transaction in this category. Does not edit the transaction.
  * suggestRule is true once the same payee/token was corrected to the same category 3 times.
  */
+export async function recordCorrectionTx(
+  tx: Tx,
+  ctx: Context,
+  record: Helpers["record"],
+  input: { transactionId: string; categoryId: string },
+) {
+  const { t, payeeName } = await loadTx(tx, ctx, input.transactionId);
+  if (!(await liveCategory(tx, ctx.householdId, input.categoryId))) throw new NotFoundError("Category not found");
+  const features = featuresFor({ payeeId: t.payeeId, rawPayee: t.rawPayee, payeeName });
+  let primaryCount = 0;
+  const now = new Date();
+  for (const [i, feature] of features.entries()) {
+    const [before] = await tx
+      .select()
+      .from(categorizationFeedback)
+      .where(
+        and(
+          eq(categorizationFeedback.householdId, ctx.householdId),
+          eq(categorizationFeedback.feature, feature),
+          eq(categorizationFeedback.categoryId, input.categoryId),
+        ),
+      );
+    const [row] = await tx
+      .insert(categorizationFeedback)
+      .values({
+        householdId: ctx.householdId,
+        payeeId: t.payeeId,
+        feature,
+        categoryId: input.categoryId,
+        count: 1,
+        lastCorrectedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [categorizationFeedback.householdId, categorizationFeedback.feature, categorizationFeedback.categoryId],
+        set: {
+          count: sql`${categorizationFeedback.count} + 1`,
+          lastCorrectedAt: now,
+          updatedAt: now,
+          payeeId: t.payeeId,
+        },
+      })
+      .returning();
+    await record("categorization_feedback", row.id, before ? "update" : "create", before ?? null, row);
+    if (i === 0) primaryCount = row.count;
+  }
+  return {
+    suggestRule: primaryCount >= SUGGEST_RULE_COUNT,
+    count: primaryCount,
+    feature: features[0] ?? null,
+    payeeId: t.payeeId,
+    categoryId: input.categoryId,
+  };
+}
+
 export const recordCorrection = defineService({
   name: "categorization.recordCorrection",
   action: "transaction.update",
   write: true,
   input: z.object({ transactionId: z.uuid(), categoryId: z.uuid() }),
   async handler(ctx, input, tx, { record }) {
-    const { t, payeeName } = await loadTx(tx, ctx, input.transactionId);
-    if (!(await liveCategory(tx, ctx.householdId, input.categoryId))) throw new NotFoundError("Category not found");
-    const features = featuresFor({ payeeId: t.payeeId, rawPayee: t.rawPayee, payeeName });
-    let primaryCount = 0;
-    const now = new Date();
-    for (const [i, feature] of features.entries()) {
-      const [before] = await tx
-        .select()
-        .from(categorizationFeedback)
-        .where(
-          and(
-            eq(categorizationFeedback.householdId, ctx.householdId),
-            eq(categorizationFeedback.feature, feature),
-            eq(categorizationFeedback.categoryId, input.categoryId),
-          ),
-        );
-      const [row] = await tx
-        .insert(categorizationFeedback)
-        .values({
-          householdId: ctx.householdId,
-          payeeId: t.payeeId,
-          feature,
-          categoryId: input.categoryId,
-          count: 1,
-          lastCorrectedAt: now,
-        })
-        .onConflictDoUpdate({
-          target: [categorizationFeedback.householdId, categorizationFeedback.feature, categorizationFeedback.categoryId],
-          set: {
-            count: sql`${categorizationFeedback.count} + 1`,
-            lastCorrectedAt: now,
-            updatedAt: now,
-            payeeId: t.payeeId,
-          },
-        })
-        .returning();
-      await record("categorization_feedback", row.id, before ? "update" : "create", before ?? null, row);
-      if (i === 0) primaryCount = row.count;
-    }
-    return {
-      suggestRule: primaryCount >= SUGGEST_RULE_COUNT,
-      count: primaryCount,
-      feature: features[0] ?? null,
-      payeeId: t.payeeId,
-      categoryId: input.categoryId,
-    };
+    return recordCorrectionTx(tx, ctx, record, input);
   },
 });
 

@@ -538,6 +538,52 @@ export const moveMoney = defineService({
   },
 });
 
+/** Live (not reversed) moves of one budget period, newest first, with category names. null side = Unassigned. */
+export const listBudgetMoves = defineService({
+  name: "budget.listMoves",
+  action: "budget.read",
+  write: false,
+  input: z.object({ budgetId: z.uuid(), periodStart: dateStr.optional() }),
+  async handler(ctx, input, tx) {
+    const b = await loadBudget(tx, ctx, input.budgetId);
+    const h = await loadHousehold(tx, ctx.householdId);
+    const spec = specOf(b, h);
+    const periodStart = periodContaining(spec, input.periodStart ?? todayInTz(h.timezone)).start;
+    const rows = await tx
+      .select()
+      .from(budgetMove)
+      .where(
+        and(
+          eq(budgetMove.householdId, ctx.householdId),
+          eq(budgetMove.budgetId, b.id),
+          eq(budgetMove.periodStart, periodStart),
+          isNull(budgetMove.reversedAt),
+        ),
+      )
+      .orderBy(sql`${budgetMove.createdAt} desc`, sql`${budgetMove.id} desc`);
+    const bcIds = [...new Set(rows.flatMap((m) => [m.fromBudgetCategoryId, m.toBudgetCategoryId]).filter((x): x is string => !!x))];
+    const names = new Map<string, string>();
+    if (bcIds.length) {
+      const bcs = await tx
+        .select({ id: budgetCategory.id, name: category.name })
+        .from(budgetCategory)
+        .innerJoin(category, eq(category.id, budgetCategory.categoryId))
+        .where(and(eq(budgetCategory.householdId, ctx.householdId), inArray(budgetCategory.id, bcIds)));
+      for (const r of bcs) names.set(r.id, r.name);
+    }
+    const nameOf = (id: string | null) => (id ? (names.get(id) ?? "Unknown") : "Unassigned");
+    return rows.map((m) => ({
+      id: m.id,
+      periodStart: m.periodStart,
+      from: nameOf(m.fromBudgetCategoryId),
+      to: nameOf(m.toBudgetCategoryId),
+      amount: m.amount,
+      reason: m.reason,
+      createdAt: m.createdAt,
+    }));
+  },
+});
+
 export const reverseMove = defineService({
   name: "budget.reverseMove",
   action: "budget.update",

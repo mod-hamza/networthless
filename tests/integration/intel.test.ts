@@ -61,8 +61,8 @@ describe("duplicates", () => {
     await createTransaction(ctx, { accountId: a.id, date: "2026-03-20", amount: -1250, rawPayee: "Starbucks Coffee 1234" }); // too far
     await createTransaction(ctx, { accountId: a.id, date: "2026-03-11", amount: -1250, rawPayee: "Electric utility" }); // other payee
 
-    expect(await db.transaction((tx) => checkDuplicates(tx, ctx, second.id))).toBe(1);
-    expect(await db.transaction((tx) => checkDuplicates(tx, ctx, second.id))).toBe(0); // idempotent
+    // createTransaction already flagged the pair; re-checking is idempotent.
+    expect(await db.transaction((tx) => checkDuplicates(tx, ctx, second.id))).toBe(0);
     const forFirst = await listDuplicates(ctx, { transactionId: first.id });
     expect(forFirst).toHaveLength(1);
     expect(forFirst[0].other.id).toBe(second.id);
@@ -81,7 +81,7 @@ describe("duplicates", () => {
     const PDF = Buffer.from("%PDF-1.4\nx");
     const att = await uploadAttachment(ctx, { transactionId: second.id, filename: "r.pdf", bytes: PDF, declaredType: "application/pdf" });
 
-    expect((await scanDuplicates(ctx, {})).created).toBe(1);
+    expect((await scanDuplicates(ctx, {})).created).toBe(0); // createTransaction flagged it already
     const [cand] = await listDuplicates(ctx, { transactionId: first.id });
     const r = await resolveDuplicate(ctx, { candidateId: cand.candidateId, action: "merge" });
     expect(r.status).toBe("merged");

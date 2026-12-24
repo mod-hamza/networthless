@@ -16,6 +16,8 @@ import { resolveRate, toBase } from "../fx-lookup";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { defineService, type Helpers } from "../service";
 import { invalidateBudgetSnapshots } from "./budgets";
+import { categorize, recordCorrectionTx } from "./categorize";
+import { checkDuplicates } from "./duplicates";
 
 /* ------------------------------------------------------------------ */
 /* shared zod bits                                                     */
@@ -117,6 +119,50 @@ async function computeFx(
   if (p.manualRate && p.currency !== p.base) return { rate: p.manualRate, date: p.date, source: "manual" };
   const r = await resolveRate(tx, { from: p.currency, to: p.base, date: p.date });
   return { rate: r.rate, date: r.rateDate, source: "auto" };
+}
+
+/** Splits that point at an "exclude from budgets" project never count toward budgets. */
+async function applyProjectExclusion(tx: Tx, ctx: Context, splits: SplitIn[]) {
+  const ids = [...new Set(splits.map((s) => s.projectId).filter((x): x is string => !!x))];
+  if (ids.length === 0) return;
+  const rows = await tx
+    .select({ id: project.id })
+    .from(project)
+    .where(
+      and(
+        eq(project.householdId, ctx.householdId),
+        isNull(project.deletedAt),
+        eq(project.excludeFromBudgets, true),
+        inArray(project.id, ids),
+      ),
+    );
+  const excluded = new Set(rows.map((r) => r.id));
+  for (const s of splits) if (s.projectId && excluded.has(s.projectId)) s.excludeFromBudget = true;
+}
+
+/** Resolve tag names (optional leading #) to live tag ids, creating missing ones. */
+async function resolveTagNames(tx: Tx, ctx: Context, helpers: Helpers, names: string[]): Promise<string[]> {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of names) {
+    const name = raw.replace(/^#+/, "").trim().slice(0, 40);
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    const [existing] = await tx
+      .select({ id: tag.id })
+      .from(tag)
+      .where(and(eq(tag.householdId, ctx.householdId), isNull(tag.deletedAt), sql`lower(${tag.name}) = ${key}`))
+      .limit(1);
+    if (existing) {
+      ids.push(existing.id);
+      continue;
+    }
+    const [created] = await tx.insert(tag).values({ householdId: ctx.householdId, name }).returning();
+    await helpers.record("tag", created.id, "create", null, created);
+    ids.push(created.id);
+  }
+  return ids;
 }
 
 type SplitIn = {
@@ -282,6 +328,8 @@ type NewTx = {
   base: string;
   splits: SplitIn[];
   tagIds: string[];
+  categorizationSource?: Row["categorizationSource"];
+  categorizationConfidence?: number | null;
 };
 
 async function insertTransaction(tx: Tx, ctx: Context, helpers: Helpers, n: NewTx): Promise<string> {
@@ -311,6 +359,8 @@ async function insertTransaction(tx: Tx, ctx: Context, helpers: Helpers, n: NewT
       reimbursable: n.reimbursable ?? false,
       reimbursementStatus: n.reimbursable ? "expected" : "none",
       customFields: n.customFields ?? {},
+      categorizationSource: n.categorizationSource ?? null,
+      categorizationConfidence: n.categorizationConfidence ?? null,
     })
     .returning();
   await insertSplits(tx, ctx, row.id, n.splits, n.amount, n.account.currency, n.base, n.fx.rate);
@@ -396,6 +446,8 @@ export const createTransaction = defineService({
     splits: z.array(splitInput).min(1).max(100).optional(),
     /** Manual FX override (units of base per 1 unit of account currency). */
     fxRate: rateStr.optional(),
+    /** Tags by name (quick-add #tags); missing ones are created. */
+    tagNames: z.array(z.string().trim().min(1).max(41)).max(50).optional(),
     ...txFields,
   }),
   async handler(ctx, input, tx, helpers) {
@@ -425,6 +477,43 @@ export const createTransaction = defineService({
     checkSplitSum(splits, input.amount);
     await assertOwned(tx, ctx, category, splits.map((s) => s.categoryId), "Category");
     await assertOwned(tx, ctx, project, [input.projectId, ...splits.map((s) => s.projectId)], "Project");
+    await applyProjectExclusion(tx, ctx, splits);
+    const tagIds = [...(input.tagIds ?? []), ...(await resolveTagNames(tx, ctx, helpers, input.tagNames ?? []))];
+
+    let catSource: Row["categorizationSource"] = null;
+    let catConfidence: number | null = null;
+    if (!input.splits) {
+      if (input.categoryId) {
+        catSource = "manual";
+      } else if (input.categoryId === undefined) {
+        let payeeName: string | null = input.payeeName ?? null;
+        if (payeeId) {
+          const [p] = await tx
+            .select({ name: payee.name })
+            .from(payee)
+            .where(and(eq(payee.id, payeeId), eq(payee.householdId, ctx.householdId)));
+          payeeName = p?.name ?? payeeName;
+        }
+        const tagNameRows = tagIds.length
+          ? await tx.select({ name: tag.name }).from(tag).where(and(eq(tag.householdId, ctx.householdId), inArray(tag.id, tagIds)))
+          : [];
+        const res = await categorize(tx, ctx, {
+          payee: payeeName,
+          rawPayee: input.rawPayee ?? null,
+          amount: input.amount,
+          accountId: acct.id,
+          currency: acct.currency,
+          date: input.date,
+          tags: tagNameRows.map((r) => r.name),
+          payeeId: payeeId ?? null,
+        });
+        if (res.categoryId) {
+          splits[0].categoryId = res.categoryId;
+          catSource = res.source === "none" ? null : res.source;
+          catConfidence = res.confidence;
+        }
+      }
+    }
     const fx = await computeFx(tx, { currency: acct.currency, base, date: input.date, manualRate: input.fxRate });
     const id = await insertTransaction(tx, ctx, helpers, {
       account: acct,
@@ -441,8 +530,11 @@ export const createTransaction = defineService({
       fx,
       base,
       splits,
-      tagIds: input.tagIds ?? [],
+      tagIds,
+      categorizationSource: catSource,
+      categorizationConfidence: catConfidence,
     });
+    await checkDuplicates(tx, ctx, id);
     return loadFull(tx, ctx, id);
   },
 });
@@ -542,6 +634,9 @@ export const updateTransaction = defineService({
     checkSplitSum(splits, amount);
     await assertOwned(tx, ctx, category, splits.map((s) => s.categoryId), "Category");
     await assertOwned(tx, ctx, project, [input.projectId, ...splits.map((s) => s.projectId)], "Project");
+    await applyProjectExclusion(tx, ctx, splits);
+    const newCategory = input.splits ? (input.splits.length === 1 ? (input.splits[0].categoryId ?? null) : null) : input.categoryId;
+    const categoryChanged = typeof newCategory === "string" && oldSplits.length === 1 && newCategory !== oldSplits[0].categoryId;
 
     const payeeId = await resolvePayee(tx, ctx, helpers, input);
     const amountBase = await toBase(amount, currencyNow, base, fx.rate, tx);
@@ -569,6 +664,10 @@ export const updateTransaction = defineService({
       set.reimbursementStatus = input.reimbursable ? (cur.reimbursementStatus === "none" ? "expected" : cur.reimbursementStatus) : "none";
     }
     if (input.customFields !== undefined) set.customFields = input.customFields;
+    if (categoryChanged) {
+      set.categorizationSource = "manual";
+      set.categorizationConfidence = null;
+    }
 
     await tx
       .update(transaction)
@@ -583,7 +682,12 @@ export const updateTransaction = defineService({
     const after = await loadFull(tx, ctx, input.id);
     await helpers.record("transaction", input.id, "update", beforeFull, after);
     await invalidateFrom(tx, ctx, [{ date: cur.date }, { date }]);
-    return after;
+    let suggestRule = false;
+    if (categoryChanged && typeof newCategory === "string") {
+      const c = await recordCorrectionTx(tx, ctx, helpers.record, { transactionId: input.id, categoryId: newCategory });
+      suggestRule = c.suggestRule;
+    }
+    return { ...after, suggestRule };
   },
 });
 
@@ -1101,6 +1205,7 @@ export const confirmDraft = defineService({
     const after = await loadFull(tx, ctx, input.id);
     await helpers.record("transaction", input.id, "update", before, after);
     await invalidateFrom(tx, ctx, [{ date: before.date }]);
+    await checkDuplicates(tx, ctx, input.id);
     return after;
   },
 });

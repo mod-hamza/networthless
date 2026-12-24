@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "@/db";
 import { budgetAllocation, budgetCategory, budgetMove, budgetPeriodSnapshot } from "@/db/schema/budgets";
-import { CATEGORY_TYPES, category, payee } from "@/db/schema/categorization";
+import { CATEGORY_TYPES, categorizationFeedback, category, payee } from "@/db/schema/categorization";
 import { transaction, transactionSplit } from "@/db/schema/transactions";
 import type { Context } from "../context";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
@@ -285,6 +285,49 @@ export const mergeCategories = defineService({
         .where(and(eq(payee.id, p.id), eq(payee.householdId, hh)))
         .returning();
       await record("payee", p.id, "update", p, after);
+    }
+
+    // 3b. Learned categorizations. Unique per (feature, category): when the target already has the
+    //     feature, sum the counts and drop the source row; otherwise repoint it.
+    const feedback = await tx
+      .select()
+      .from(categorizationFeedback)
+      .where(and(eq(categorizationFeedback.categoryId, source.id), eq(categorizationFeedback.householdId, hh)));
+    for (const f of feedback) {
+      const [existing] = await tx
+        .select()
+        .from(categorizationFeedback)
+        .where(
+          and(
+            eq(categorizationFeedback.householdId, hh),
+            eq(categorizationFeedback.feature, f.feature),
+            eq(categorizationFeedback.categoryId, target.id),
+          ),
+        );
+      if (!existing) {
+        const [after] = await tx
+          .update(categorizationFeedback)
+          .set({ categoryId: target.id, updatedAt: new Date() })
+          .where(and(eq(categorizationFeedback.id, f.id), eq(categorizationFeedback.householdId, hh)))
+          .returning();
+        await record("categorization_feedback", f.id, "update", f, after);
+        continue;
+      }
+      const [merged] = await tx
+        .update(categorizationFeedback)
+        .set({
+          count: existing.count + f.count,
+          lastCorrectedAt: f.lastCorrectedAt > existing.lastCorrectedAt ? f.lastCorrectedAt : existing.lastCorrectedAt,
+          payeeId: existing.payeeId ?? f.payeeId,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(categorizationFeedback.id, existing.id), eq(categorizationFeedback.householdId, hh)))
+        .returning();
+      await record("categorization_feedback", existing.id, "update", existing, merged);
+      await tx
+        .delete(categorizationFeedback)
+        .where(and(eq(categorizationFeedback.id, f.id), eq(categorizationFeedback.householdId, hh)));
+      await record("categorization_feedback", f.id, "delete", f, null);
     }
 
     // 4. Budgets. budget_category is unique per (budget, category), so when the target

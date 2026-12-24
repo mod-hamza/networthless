@@ -152,6 +152,7 @@ export function QuickAddSlot({ onDone }: Props) {
       date: form.date || today,
       categoryId: form.categoryId === NO_CATEGORY ? null : form.categoryId,
       payeeName: form.payee,
+      tagNames: parsed?.tags ?? [],
     });
     setPending(false);
     if ("error" in res) {
