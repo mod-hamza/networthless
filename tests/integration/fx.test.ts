@@ -1,10 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fxRate } from "@/db/schema/money";
+import { resolveRate } from "@/server/fx-lookup";
 import { ForbiddenError, ValidationError } from "@/server/errors";
 import type { FxLatest, FxRateProvider } from "@/server/providers/fx";
 import { createAccount } from "@/server/services/accounts";
-import { listRates, refreshRates, setFxProvider, setManualRate } from "@/server/services/fx";
+import { listCurrencies, listRates, refreshRates, setFxProvider, setManualRate } from "@/server/services/fx";
 import { db, makeUser } from "./helpers";
 
 const DATE = "2026-11-02";
@@ -75,7 +76,7 @@ describe("refreshRates", () => {
     expect(res.changed).toBe(2);
   });
 
-  it("never overwrites a manual rate", async () => {
+  it("never overwrites a household manual rate; refresh only writes global rows", async () => {
     const { ctx } = await makeUser({ baseCurrency: "USD" });
     await createAccount(ctx, { name: "Berlin", type: "bank", currency: "EUR" });
     setFxProvider(provider({ EUR: "0.9" }));
@@ -86,14 +87,17 @@ describe("refreshRates", () => {
 
     setFxProvider(provider({ EUR: "0.85" }));
     const again = await refreshRates(ctx, {});
-    expect(again.changed).toBe(1); // only USD->EUR; EUR->USD is manual
+    expect(again.changed).toBe(2); // global rows update; the household override is a separate row
 
     const [row] = await db
       .select()
       .from(fxRate)
-      .where(and(eq(fxRate.date, DATE), eq(fxRate.from, "EUR"), eq(fxRate.to, "USD")));
+      .where(and(eq(fxRate.date, DATE), eq(fxRate.from, "EUR"), eq(fxRate.to, "USD"), eq(fxRate.householdId, ctx.householdId)));
     expect(Number(row.rate)).toBeCloseTo(1.2, 10);
     expect(row.source).toBe("manual");
+    const globals = await db.select().from(fxRate).where(isNull(fxRate.householdId));
+    expect(globals).toHaveLength(2);
+    expect(globals.every((g) => g.source === "auto")).toBe(true);
   });
 
   it("viewer cannot refresh", async () => {
@@ -141,5 +145,49 @@ describe("listRates", () => {
 
     expect(await listRates(ctx, { from: "USD", to: "AED", dateFrom: "2026-12-01" })).toHaveLength(0);
     expect(await listRates(ctx, { from: "USD", to: "AED", dateTo: "2026-11-01" })).toHaveLength(0);
+  });
+});
+
+describe("household manual rates", () => {
+  it("are tenant-isolated and win over global rows for the same date", async () => {
+    const a = await makeUser({ baseCurrency: "USD" });
+    const b = await makeUser({ baseCurrency: "USD" });
+    await createAccount(a.ctx, { name: "Berlin", type: "bank", currency: "EUR" });
+    setFxProvider(provider({ EUR: "0.9" }));
+    await refreshRates(a.ctx, {});
+
+    await setManualRate(a.ctx, { date: DATE, from: "EUR", to: "USD", rate: "1.5" });
+    // Re-setting updates in place (one row per household/date/pair).
+    await setManualRate(a.ctx, { date: DATE, from: "EUR", to: "USD", rate: "1.6" });
+    await setManualRate(b.ctx, { date: DATE, from: "EUR", to: "USD", rate: "1.7" });
+
+    const rate = (householdId: string | undefined) =>
+      db.transaction((tx) => resolveRate(tx, { from: "EUR", to: "USD", date: DATE, householdId }));
+    expect(Number((await rate(a.ctx.householdId)).rate)).toBeCloseTo(1.6, 10);
+    expect(Number((await rate(b.ctx.householdId)).rate)).toBeCloseTo(1.7, 10);
+    expect(Number((await rate(undefined)).rate)).toBeCloseTo(1 / 0.9, 6); // global untouched
+
+    const listA = await listRates(a.ctx, { from: "EUR", to: "USD" });
+    expect(listA).toHaveLength(1);
+    expect(Number(listA[0].rate)).toBeCloseTo(1.6, 10);
+    expect(listA[0].source).toBe("manual");
+
+    const c = await makeUser({ baseCurrency: "USD" });
+    const listC = await listRates(c.ctx, { from: "EUR", to: "USD" });
+    expect(listC).toHaveLength(1);
+    expect(listC[0].source).toBe("auto");
+
+    const rows = await db.select().from(fxRate).where(and(eq(fxRate.from, "EUR"), eq(fxRate.to, "USD")));
+    expect(rows).toHaveLength(3); // global + A + B
+  });
+});
+
+describe("listCurrencies", () => {
+  it("returns seeded currencies with decimals", async () => {
+    const { ctx } = await makeUser();
+    const rows = await listCurrencies(ctx, {});
+    expect(rows.find((c) => c.code === "JPY")?.decimals).toBe(0);
+    expect(rows.find((c) => c.code === "KWD")?.decimals).toBe(3);
+    expect(rows.find((c) => c.code === "USD")?.decimals).toBe(2);
   });
 });

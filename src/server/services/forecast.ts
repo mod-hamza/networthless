@@ -105,7 +105,7 @@ export async function loadForecastInput(tx: Tx, ctx: Context, raw: ForecastOptio
     if (cur === info.base) return amount;
     if (!rates.has(cur)) {
       try {
-        rates.set(cur, await rateFor(tx, cur, info.base, today));
+        rates.set(cur, await rateFor(tx, cur, info.base, today, ctx.householdId));
       } catch {
         rates.set(cur, null);
         warnings.push(`No FX rate for ${cur}; those items left out.`);

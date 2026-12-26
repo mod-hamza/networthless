@@ -23,6 +23,8 @@ import {
   emptyAction,
   emptyCondition,
   emptyForm,
+  prefilledForm,
+  type RulePrefill,
   valueKind,
   ruleToForm,
   type ActRow,
@@ -58,16 +60,18 @@ export function RuleDialog({
   onOpenChange,
   initial,
   options,
+  prefill,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initial: RuleDialogInitial | null;
   options: RuleDialogOptions;
+  prefill?: RulePrefill;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        {open ? <RuleEditor initial={initial} options={options} onDone={() => onOpenChange(false)} /> : null}
+        {open ? <RuleEditor initial={initial} options={options} prefill={prefill} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -76,13 +80,17 @@ export function RuleDialog({
 function RuleEditor({
   initial,
   options,
+  prefill,
   onDone,
 }: {
   initial: RuleDialogInitial | null;
   options: RuleDialogOptions;
+  prefill?: RulePrefill;
   onDone: () => void;
 }) {
-  const [form, setForm] = useState<RuleForm>(() => (initial ? ruleToForm(initial, options.decimals) : emptyForm()));
+  const [form, setForm] = useState<RuleForm>(() =>
+    initial ? ruleToForm(initial, options.decimals) : prefill ? prefilledForm(prefill) : emptyForm(),
+  );
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewing, setPreviewing] = useState(false);

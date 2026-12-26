@@ -119,7 +119,7 @@ export function ReviewCard({
       <Preview item={item} />
       <div className="space-y-3">
         {item.ocr?.error ? (
-          <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+          <p role="alert" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm">
             {item.ocr.error}
           </p>
         ) : null}

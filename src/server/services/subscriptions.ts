@@ -326,8 +326,11 @@ const NOMINAL: Record<SubscriptionSuggestion["frequency"], number> = { weekly: 7
 const TOLERANCE_DAYS = 3;
 const AMOUNT_TOLERANCE_PCT = 10n;
 
-function classify(gaps: number[]): SubscriptionSuggestion["frequency"] | null {
-  for (const f of ["weekly", "monthly", "yearly"] as const) {
+function classify(
+  gaps: number[],
+  allowed: readonly SubscriptionSuggestion["frequency"][] = ["weekly", "monthly"],
+): SubscriptionSuggestion["frequency"] | null {
+  for (const f of allowed) {
     if (gaps.every((g) => Math.abs(g - NOMINAL[f]) <= TOLERANCE_DAYS)) return f;
   }
   return null;
@@ -357,6 +360,8 @@ function amountClusters(charges: Charge[]): Charge[][] {
 async function detectIn(tx: Tx, ctx: Context): Promise<SubscriptionSuggestion[]> {
   const today = todayInTz(await householdTz(tx, ctx.householdId));
   const since = addMonths(today, -12);
+  // Yearly charges need a wider window: 25 months fits 3 annual charges.
+  const sinceYearly = addMonths(today, -25);
   const rows = await tx
     .select({
       id: transaction.id,
@@ -377,7 +382,7 @@ async function detectIn(tx: Tx, ctx: Context): Promise<SubscriptionSuggestion[]>
         eq(transaction.type, "expense"),
         ne(transaction.status, "draft"),
         isNotNull(transaction.payeeId),
-        gte(transaction.date, since),
+        gte(transaction.date, sinceYearly),
         lt(transaction.amount, 0n),
       ),
     )
@@ -396,22 +401,34 @@ async function detectIn(tx: Tx, ctx: Context): Promise<SubscriptionSuggestion[]>
   const taken = new Set(existing.map((e) => e.payeeId));
 
   const groups = new Map<string, { name: string; currency: string; charges: Charge[] }>();
+  const yearlyGroups = new Map<string, { name: string; currency: string; charges: Charge[] }>();
   for (const r of rows) {
     if (!r.payeeId || taken.has(r.payeeId)) continue;
     const key = `${r.payeeId}|${r.currency}`;
+    const charge = { id: r.id, date: r.date, abs: -r.amount, accountId: r.accountId, currency: r.currency };
+    const y = yearlyGroups.get(key) ?? { name: r.payeeName, currency: r.currency, charges: [] };
+    y.charges.push(charge);
+    yearlyGroups.set(key, y);
+    if (r.date < since) continue;
     const g = groups.get(key) ?? { name: r.payeeName, currency: r.currency, charges: [] };
-    g.charges.push({ id: r.id, date: r.date, abs: -r.amount, accountId: r.accountId, currency: r.currency });
+    g.charges.push(charge);
     groups.set(key, g);
   }
 
   const found: SubscriptionSuggestion[] = [];
-  for (const [key, g] of groups) {
+  // Weekly/monthly: 3+ charges in 12 months. Yearly: 2+ charges ~1 year apart within 25 months.
+  const passes = [
+    { source: groups, min: 3, allowed: ["weekly", "monthly"] as const },
+    { source: yearlyGroups, min: 2, allowed: ["yearly"] as const },
+  ];
+  for (const { source, min, allowed } of passes)
+  for (const [key, g] of source) {
     const payeeId = key.split("|")[0];
     for (const cluster of amountClusters(g.charges)) {
-      if (cluster.length < 3) continue;
+      if (cluster.length < min) continue;
       const byDate = [...cluster].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
       const gaps = byDate.slice(1).map((c, i) => diffDays(c.date, byDate[i].date));
-      const frequency = classify(gaps);
+      const frequency = classify(gaps, allowed);
       if (!frequency) continue;
       const last = byDate[byDate.length - 1];
       found.push({
@@ -448,7 +465,10 @@ async function detectIn(tx: Tx, ctx: Context): Promise<SubscriptionSuggestion[]>
   return found.sort((a, b) => (a.payeeName < b.payeeName ? -1 : 1));
 }
 
-/** Suggestions for payees that repeat 3+ times in 12 months at a regular interval and similar amount. */
+/**
+ * Suggestions for payees that repeat at a regular interval with similar amount: weekly/monthly
+ * 3+ times in 12 months, yearly 2+ times within 25 months.
+ */
 export const detectSubscriptions = defineService({
   name: "subscription.detect",
   action: "subscription.read",

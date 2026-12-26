@@ -20,7 +20,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { deleteRuleAction, reorderRulesAction, setRuleEnabledAction } from "./actions";
 import { RuleDialog, type RuleDialogInitial, type RuleDialogOptions } from "./rule-dialog";
-import { ACTION_LABELS, describeCondition, type ActionType } from "./rule-model";
+import { ACTION_LABELS, describeCondition, type ActionType, type RulePrefill } from "./rule-model";
 import type { RuleAction, RuleConditions } from "@/lib/rules/match";
 
 export type RuleItem = RuleDialogInitial & { position: number };
@@ -36,6 +36,8 @@ type Props = {
   rules: RuleItem[];
   options: RuleDialogOptions;
   names: RuleNames;
+  /** From ?payee= & ?category=; opens the new-rule dialog on load. */
+  prefill?: RulePrefill;
 };
 
 function conditionList(conditions: unknown): { field: string; op: string; value: unknown }[] {
@@ -61,9 +63,10 @@ function describeAction(a: RuleAction, names: RuleNames): string {
   }
 }
 
-export function RulesList({ rules, options, names }: Props) {
+export function RulesList({ rules, options, names, prefill }: Props) {
   const [editing, setEditing] = useState<RuleDialogInitial | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(prefill !== undefined);
+  const [activePrefill, setActivePrefill] = useState(prefill);
   const [pendingDelete, setPendingDelete] = useState<RuleItem | null>(null);
   const [, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -196,7 +199,16 @@ export function RulesList({ rules, options, names }: Props) {
         </ol>
       )}
 
-      <RuleDialog open={creating} onOpenChange={setCreating} initial={null} options={options} />
+      <RuleDialog
+        open={creating}
+        onOpenChange={(o) => {
+          setCreating(o);
+          if (!o) setActivePrefill(undefined);
+        }}
+        initial={null}
+        options={options}
+        prefill={activePrefill}
+      />
       <RuleDialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} initial={editing} options={options} />
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(o) => !o && setPendingDelete(null)}>

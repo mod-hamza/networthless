@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CURRENCIES } from "@/db/currencies";
+import { isoDecimals } from "@/app/(app)/accounts/shared";
 import { splitExpense, type SplitMode, type SplitParticipant } from "@/lib/engine/split";
 import { toMinor } from "@/lib/money";
 import { addSharedExpenseAction } from "./actions";
@@ -21,7 +22,7 @@ const MODE_LABEL: Record<SplitMode, string> = { equal: "Equally", exact: "Exact 
 const VALUE_HINT: Record<SplitMode, string> = { equal: "", exact: "Amount", percent: "%", shares: "Shares" };
 
 function decimalsOf(code: string) {
-  return CURRENCIES.find((c) => c.code === code)?.decimals ?? 2;
+  return isoDecimals(code);
 }
 
 export function SharedExpenseDialog({

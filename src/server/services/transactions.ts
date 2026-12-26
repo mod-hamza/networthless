@@ -114,10 +114,10 @@ async function baseCurrencyOf(tx: Tx, ctx: Context): Promise<string> {
 type Fx = { rate: string; date: string | null; source: "auto" | "manual" };
 async function computeFx(
   tx: Tx,
-  p: { currency: string; base: string; date: string; manualRate?: string | null },
+  p: { householdId: string; currency: string; base: string; date: string; manualRate?: string | null },
 ): Promise<Fx> {
   if (p.manualRate && p.currency !== p.base) return { rate: p.manualRate, date: p.date, source: "manual" };
-  const r = await resolveRate(tx, { from: p.currency, to: p.base, date: p.date });
+  const r = await resolveRate(tx, { from: p.currency, to: p.base, date: p.date, householdId: p.householdId });
   return { rate: r.rate, date: r.rateDate, source: "auto" };
 }
 
@@ -514,7 +514,7 @@ export const createTransaction = defineService({
         }
       }
     }
-    const fx = await computeFx(tx, { currency: acct.currency, base, date: input.date, manualRate: input.fxRate });
+    const fx = await computeFx(tx, { householdId: ctx.householdId, currency: acct.currency, base, date: input.date, manualRate: input.fxRate });
     const id = await insertTransaction(tx, ctx, helpers, {
       account: acct,
       date: input.date,
@@ -597,9 +597,9 @@ export const updateTransaction = defineService({
     // FX: manual survives updates unless explicitly cleared or the currency changes.
     let fx: Fx;
     if (typeof input.fxRate === "string") {
-      fx = await computeFx(tx, { currency: currencyNow, base, date, manualRate: input.fxRate });
+      fx = await computeFx(tx, { householdId: ctx.householdId, currency: currencyNow, base, date, manualRate: input.fxRate });
     } else if (input.fxRate === null || cur.fxRateSource !== "manual" || currencyNow !== cur.currency) {
-      fx = await computeFx(tx, { currency: currencyNow, base, date });
+      fx = await computeFx(tx, { householdId: ctx.householdId, currency: currencyNow, base, date });
     } else {
       fx = { rate: cur.fxRate, date: cur.fxRateDate, source: "manual" };
     }
@@ -972,8 +972,8 @@ export const createTransfer = defineService({
     }
 
     const transferId = crypto.randomUUID();
-    const fxFrom = await computeFx(tx, { currency: from.currency, base, date: input.date });
-    const fxTo = await computeFx(tx, { currency: to.currency, base, date: input.date });
+    const fxFrom = await computeFx(tx, { householdId: ctx.householdId, currency: from.currency, base, date: input.date });
+    const fxTo = await computeFx(tx, { householdId: ctx.householdId, currency: to.currency, base, date: input.date });
     const common = {
       date: input.date,
       type: "transfer" as const,
@@ -1155,7 +1155,7 @@ export const createRefund = defineService({
     const acct = await loadAccount(tx, ctx, orig.accountId);
     const base = await baseCurrencyOf(tx, ctx);
     const date = input.date ?? orig.date;
-    const fx = await computeFx(tx, { currency: acct.currency, base, date });
+    const fx = await computeFx(tx, { householdId: ctx.householdId, currency: acct.currency, base, date });
     // Same category as the original's largest split.
     const main = [...orig.splits].sort((a, b) => (a.amount < b.amount ? -1 : a.amount > b.amount ? 1 : 0))[0];
     const id = await insertTransaction(tx, ctx, helpers, {

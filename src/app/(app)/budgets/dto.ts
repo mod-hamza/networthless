@@ -1,9 +1,9 @@
-import { CURRENCIES } from "@/db/currencies";
+import { isoDecimals } from "@/app/(app)/accounts/shared";
 import type { BudgetStatus } from "@/server/services/budgets";
 
 /** Decimals for a currency code; 2 when unknown. */
 export function decimalsOf(code: string): number {
-  return CURRENCIES.find((c) => c.code === code)?.decimals ?? 2;
+  return isoDecimals(code);
 }
 
 export type SinkingDTO = { target: string; targetDate: string; saved: string; periodsRemaining: number; suggested: string };

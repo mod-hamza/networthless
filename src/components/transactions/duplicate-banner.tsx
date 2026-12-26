@@ -54,7 +54,7 @@ export function DuplicateBanner({
   return (
     <div className="space-y-2" role="region" aria-label="Possible duplicates">
       {items.map((it) => (
-        <div key={it.candidateId} className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <div key={it.candidateId} className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
           <p className="font-medium">Possible duplicate</p>
           <p className="mt-0.5 text-muted-foreground">
             Same account and amount (<Money minor={it.other.amount} currency={it.other.currency} decimals={decimals} />) on{" "}

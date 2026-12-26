@@ -11,7 +11,13 @@ import { RulesList, type RuleNames } from "./rules-list";
 
 export const metadata = { title: "Rules" };
 
-export default async function RulesPage() {
+export default async function RulesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ payee?: string | string[]; category?: string | string[] }>;
+}) {
+  const sp = await searchParams;
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const ctx = await getContext();
   const [household, rules, categories, tags, projects, accounts] = await Promise.all([
     getHousehold(ctx, {}),
@@ -29,6 +35,11 @@ export default async function RulesPage() {
   const loanOptions: Option[] = accounts
     .filter((a) => a.type === "loan" || a.type === "mortgage")
     .map((a) => ({ id: a.id, label: a.name }));
+
+  const payeeParam = first(sp.payee)?.trim() || undefined;
+  const categoryParam = first(sp.category);
+  const categoryId = categoryParam && categoryOptions.some((o) => o.id === categoryParam) ? categoryParam : undefined;
+  const prefill = payeeParam || categoryId ? { payee: payeeParam, categoryId } : undefined;
 
   const names: RuleNames = {
     categories: Object.fromEntries(categoryOptions.map((o) => [o.id, o.label])),
@@ -58,6 +69,7 @@ export default async function RulesPage() {
           decimals: household.baseCurrencyDecimals,
         }}
         names={names}
+        prefill={prefill}
       />
     </div>
   );

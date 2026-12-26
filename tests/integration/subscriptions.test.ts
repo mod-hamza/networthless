@@ -67,6 +67,19 @@ describe("subscriptions", () => {
     expect((await listSubscriptions(ctx, {})).items).toHaveLength(1);
   });
 
+  it("detects yearly charges within 25 months, not a single annual charge", async () => {
+    const { ctx } = await makeUser();
+    const a = await mkAccount(ctx);
+    const domain = await mkPayee(ctx, "Domain Registrar");
+    const once = await mkPayee(ctx, "One-off");
+    for (const n of [24, 12]) await charge(ctx, a.id, domain.id, addMonths(today, -n), 1500);
+    await charge(ctx, a.id, once.id, addMonths(today, -12), 1500);
+    const found = await detectSubscriptions(ctx, {});
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ payeeName: "Domain Registrar", frequency: "yearly", charges: 2, amount: 1500n });
+    expect(found[0].nextChargeDate).toBe(addMonths(found[0].lastChargeDate, 12));
+  });
+
   it("detects a monthly Netflix, ignores irregular payees, converts, and flags price change", async () => {
     const { ctx } = await makeUser();
     const a = await mkAccount(ctx);

@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { and, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { currency, fxRate } from "@/db/schema/money";
 import { convert } from "@/lib/money";
@@ -13,22 +13,26 @@ export type ResolvedRate = { rate: string; rateDate: string; source: "auto" };
  */
 export async function resolveRate(
   tx: Tx,
-  args: { from: string; to: string; date: string },
+  args: { from: string; to: string; date: string; householdId?: string },
 ): Promise<ResolvedRate> {
-  const { from, to, date } = args;
+  const { from, to, date, householdId } = args;
   if (from === to) return { rate: "1", rateDate: date, source: "auto" };
 
+  // Global rows plus this household's overrides; on the same date the household row wins.
+  const scope = householdId
+    ? or(isNull(fxRate.householdId), eq(fxRate.householdId, householdId))
+    : isNull(fxRate.householdId);
   const [direct] = await tx
     .select({ rate: fxRate.rate, date: fxRate.date })
     .from(fxRate)
-    .where(and(eq(fxRate.from, from), eq(fxRate.to, to), lte(fxRate.date, date)))
-    .orderBy(desc(fxRate.date))
+    .where(and(scope, eq(fxRate.from, from), eq(fxRate.to, to), lte(fxRate.date, date)))
+    .orderBy(desc(fxRate.date), sql`${fxRate.householdId} is null`)
     .limit(1);
   const [inverse] = await tx
     .select({ rate: fxRate.rate, date: fxRate.date })
     .from(fxRate)
-    .where(and(eq(fxRate.from, to), eq(fxRate.to, from), lte(fxRate.date, date)))
-    .orderBy(desc(fxRate.date))
+    .where(and(scope, eq(fxRate.from, to), eq(fxRate.to, from), lte(fxRate.date, date)))
+    .orderBy(desc(fxRate.date), sql`${fxRate.householdId} is null`)
     .limit(1);
 
   // Prefer the fresher row; direct wins ties.

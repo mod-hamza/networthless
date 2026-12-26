@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { and, asc, desc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "@/db";
 import { account, LIABILITY_ACCOUNT_TYPES } from "@/db/schema/accounts";
@@ -124,20 +124,23 @@ export const listDebtPlans = defineService({
 });
 
 /** Latest rate for from -> to (direct, else inverse). */
-export async function rateFor(tx: Tx, from: string, to: string, asOf: string): Promise<string> {
+export async function rateFor(tx: Tx, from: string, to: string, asOf: string, householdId?: string): Promise<string> {
   if (from === to) return "1";
+  const scope = householdId
+    ? or(isNull(fxRate.householdId), eq(fxRate.householdId, householdId))
+    : isNull(fxRate.householdId);
   const [direct] = await tx
     .select({ rate: fxRate.rate })
     .from(fxRate)
-    .where(and(eq(fxRate.from, from), eq(fxRate.to, to), lte(fxRate.date, asOf)))
-    .orderBy(desc(fxRate.date))
+    .where(and(scope, eq(fxRate.from, from), eq(fxRate.to, to), lte(fxRate.date, asOf)))
+    .orderBy(desc(fxRate.date), sql`${fxRate.householdId} is null`)
     .limit(1);
   if (direct) return direct.rate;
   const [inverse] = await tx
     .select({ rate: fxRate.rate })
     .from(fxRate)
-    .where(and(eq(fxRate.from, to), eq(fxRate.to, from), lte(fxRate.date, asOf)))
-    .orderBy(desc(fxRate.date))
+    .where(and(scope, eq(fxRate.from, to), eq(fxRate.to, from), lte(fxRate.date, asOf)))
+    .orderBy(desc(fxRate.date), sql`${fxRate.householdId} is null`)
     .limit(1);
   if (inverse && !new Decimal(inverse.rate).isZero()) return new Decimal(1).div(inverse.rate).toFixed(12);
   throw new ValidationError(`No FX rate from ${from} to ${to}`);
@@ -247,7 +250,7 @@ export const runDebtPlan = defineService({
       let bal = balance;
       let min = minPayment!;
       if (a.currency !== plan.currency) {
-        const rate = await rateFor(tx, a.currency, plan.currency, today);
+        const rate = await rateFor(tx, a.currency, plan.currency, today, ctx.householdId);
         bal = convert(bal, dec, planDecimals, rate);
         min = convert(min, dec, planDecimals, rate);
       }

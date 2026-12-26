@@ -30,7 +30,7 @@ function parseRate(raw: string): Decimal {
 /**
  * Fetch latest rates for household base currency. Stores base->X and the inverse X->base
  * for every X used by a household account. Rows with source 'manual' are never overwritten.
- * fx_rate is global reference data (no household_id).
+ * Writes global rows (household_id NULL); household manual overrides live in separate rows.
  */
 export const refreshRates = defineService({
   name: "fx.refresh",
@@ -77,6 +77,7 @@ export const refreshRates = defineService({
       .from(fxRate)
       .where(
         and(
+          isNull(fxRate.householdId),
           eq(fxRate.date, latest.date),
           or(
             and(eq(fxRate.from, base), inArray(fxRate.to, codes)),
@@ -95,6 +96,7 @@ export const refreshRates = defineService({
       .values(values)
       .onConflictDoUpdate({
         target: [fxRate.date, fxRate.from, fxRate.to],
+        targetWhere: sql`${fxRate.householdId} is null`,
         set: { rate: sql`excluded.rate`, source: "auto" },
         setWhere: and(eq(fxRate.source, "auto"), ne(fxRate.rate, sql`excluded.rate`)),
       })
@@ -108,7 +110,7 @@ export const refreshRates = defineService({
   },
 });
 
-/** Manual override for one pair on one date. Owner/admin only. Never overwritten by refreshRates. */
+/** Household-scoped manual override for one pair on one date. Owner/admin only. Wins over global rows, never overwritten by refreshRates. */
 export const setManualRate = defineService({
   name: "fx.setManualRate",
   action: "fx_rate.write",
@@ -128,12 +130,27 @@ export const setManualRate = defineService({
     const [prev] = await tx
       .select()
       .from(fxRate)
-      .where(and(eq(fxRate.date, input.date), eq(fxRate.from, input.from), eq(fxRate.to, input.to)));
+      .where(
+        and(
+          eq(fxRate.householdId, ctx.householdId),
+          eq(fxRate.date, input.date),
+          eq(fxRate.from, input.from),
+          eq(fxRate.to, input.to),
+        ),
+      );
     const [after] = await tx
       .insert(fxRate)
-      .values({ date: input.date, from: input.from, to: input.to, rate: r.toFixed(12), source: "manual" })
+      .values({
+        householdId: ctx.householdId,
+        date: input.date,
+        from: input.from,
+        to: input.to,
+        rate: r.toFixed(12),
+        source: "manual",
+      })
       .onConflictDoUpdate({
-        target: [fxRate.date, fxRate.from, fxRate.to],
+        target: [fxRate.householdId, fxRate.date, fxRate.from, fxRate.to],
+        targetWhere: sql`${fxRate.householdId} is not null`,
         set: { rate: r.toFixed(12), source: "manual" },
       })
       .returning();
@@ -153,19 +170,49 @@ export const listRates = defineService({
     limit: z.number().int().min(1).max(5000).optional(),
   }),
   write: false,
-  async handler(_ctx, input, tx) {
-    return tx
-      .select({ date: fxRate.date, from: fxRate.from, to: fxRate.to, rate: fxRate.rate, source: fxRate.source })
+  async handler(ctx, input, tx) {
+    // Global rows plus this household's overrides; per (date, pair) the household row wins.
+    const rows = await tx
+      .select({
+        date: fxRate.date,
+        from: fxRate.from,
+        to: fxRate.to,
+        rate: fxRate.rate,
+        source: fxRate.source,
+        householdId: fxRate.householdId,
+      })
       .from(fxRate)
       .where(
         and(
+          or(isNull(fxRate.householdId), eq(fxRate.householdId, ctx.householdId)),
           input.from ? eq(fxRate.from, input.from) : undefined,
           input.to ? eq(fxRate.to, input.to) : undefined,
           input.dateFrom ? gte(fxRate.date, input.dateFrom) : undefined,
           input.dateTo ? lte(fxRate.date, input.dateTo) : undefined,
         ),
       )
-      .orderBy(desc(fxRate.date), asc(fxRate.from), asc(fxRate.to))
-      .limit(input.limit ?? 1000);
+      .orderBy(desc(fxRate.date), asc(fxRate.from), asc(fxRate.to), sql`${fxRate.householdId} is null`);
+    const seen = new Set<string>();
+    const out: Omit<(typeof rows)[number], "householdId">[] = [];
+    for (const row of rows) {
+      const r = { date: row.date, from: row.from, to: row.to, rate: row.rate, source: row.source };
+      const key = `${r.date}|${r.from}|${r.to}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(r);
+      if (out.length >= (input.limit ?? 1000)) break;
+    }
+    return out;
+  },
+});
+
+/** Reference currencies (code, decimals, name, symbol), sorted by code. Global data, any member may read. */
+export const listCurrencies = defineService({
+  name: "currency.list",
+  action: "currency.read",
+  input: z.object({}),
+  write: false,
+  async handler(_ctx, _input, tx) {
+    return tx.select().from(currency).orderBy(asc(currency.code));
   },
 });

@@ -22,6 +22,13 @@
       "when": 1793636491818,
       "tag": "0002_trigram_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793677443022,
+      "tag": "0003_mature_blockbuster",
+      "breakpoints": true
     }
   ]
 }

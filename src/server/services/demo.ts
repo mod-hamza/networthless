@@ -1,20 +1,20 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { account } from "@/db/schema/accounts";
-import { category } from "@/db/schema/categorization";
 import { household, householdMember, session } from "@/db/schema/identity";
 import { currency, fxRate } from "@/db/schema/money";
 import { userPreference } from "@/db/schema/reporting";
-import { transaction } from "@/db/schema/transactions";
+import { transaction, transactionSplit } from "@/db/schema/transactions";
 import { todayInTz } from "@/lib/dates";
-import { toMinor } from "@/lib/money";
 import type { Context } from "../context";
 import { buildDemoFx, buildDemoPlan, pickDemoCurrencies, usdPer, type DemoAccountKey } from "../demo-data";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { createAccount } from "./accounts";
 import { createBudget, setAllocation, setBudgetCategory } from "./budgets";
 import { applyStarterTemplate } from "./categories";
-import { createRefund, createTransaction, createTransfer } from "./transactions";
+import { category, payee } from "@/db/schema/categorization";
+import { convert, toMinor } from "@/lib/money";
+import { currencyDecimals, resolveRate } from "../fx-lookup";
 
 /**
  * Demo mode (PRD 7). The sandbox is a separate household owned by the same user.
@@ -278,38 +278,7 @@ async function seedDemo(dctx: Context, real: { baseCurrency: string; timezone: s
     acct.set(spec.key, { id: row.id, ccy });
   }
 
-  const txIds = new Map<string, { id: string }>();
-  for (const ev of plan.events) {
-    if (ev.kind === "tx") {
-      const a = acct.get(ev.account)!;
-      const sign = ev.usd < 0 ? -1n : 1n;
-      const row = await createTransaction(dctx, {
-        accountId: a.id,
-        date: ev.date,
-        amount: sign * minorOf(ev.usd, a.ccy),
-        categoryId: catId(ev.category),
-        payeeName: ev.payee,
-        notes: ev.notes,
-      });
-      if (ev.key) txIds.set(ev.key, { id: row.id });
-    } else if (ev.kind === "refund") {
-      const orig = txIds.get(ev.ofKey);
-      if (!orig) continue;
-      const origAcct = plan.events.find((x) => x.kind === "tx" && x.key === ev.ofKey);
-      const ccy = origAcct && origAcct.kind === "tx" ? acct.get(origAcct.account)!.ccy : base;
-      await createRefund(dctx, { originalId: orig.id, amount: minorOf(ev.usd, ccy), date: ev.date });
-    } else {
-      const from = acct.get(ev.from)!;
-      const to = acct.get(ev.to)!;
-      await createTransfer(dctx, {
-        fromAccountId: from.id,
-        toAccountId: to.id,
-        date: ev.date,
-        amountFrom: minorOf(ev.usd, from.ccy),
-        amountTo: from.ccy === to.ccy ? undefined : minorOf(ev.usd, to.ccy),
-      });
-    }
-  }
+  await seedEvents(dctx, { plan, acct, base, catId, minorOf });
 
   const b = await createBudget(dctx, { name: plan.budgetName, method: "limits", periodType: "monthly", isDefault: true });
   for (const line of plan.budgetLines) {
@@ -323,4 +292,136 @@ async function seedDemo(dctx: Context, real: { baseCurrency: string; timezone: s
   // Flag every demo row. Scoped to the demo household only.
   await db.update(transaction).set({ isDemo: true }).where(eq(transaction.householdId, dctx.householdId));
   await db.update(account).set({ isDemo: true }).where(eq(account.householdId, dctx.householdId));
+}
+
+const CHUNK = 500;
+
+/**
+ * Bulk-insert the demo timeline: payees, transactions and splits in chunks of CHUNK rows.
+ * Skips per-row audit records and duplicate checks (demo data is scrubbed on purge).
+ */
+async function seedEvents(
+  dctx: Context,
+  p: {
+    plan: ReturnType<typeof buildDemoPlan>;
+    acct: Map<DemoAccountKey, { id: string; ccy: string }>;
+    base: string;
+    catId: (name: string | null) => string | null;
+    minorOf: (usd: number, code: string) => bigint;
+  },
+) {
+  const { plan, acct, base, catId, minorOf } = p;
+  const hid = dctx.householdId;
+
+  const names = new Map<string, string>(); // lower(name) -> payee id
+  const payeeRows: (typeof payee.$inferInsert)[] = [];
+  for (const ev of plan.events) {
+    if (ev.kind !== "tx" || names.has(ev.payee.toLowerCase())) continue;
+    const id = crypto.randomUUID();
+    names.set(ev.payee.toLowerCase(), id);
+    payeeRows.push({ id, householdId: hid, name: ev.payee });
+  }
+  for (let i = 0; i < payeeRows.length; i += CHUNK) await db.insert(payee).values(payeeRows.slice(i, i + CHUNK));
+
+  const dec = await db.transaction((tx) => currencyDecimals(tx, [base, ...[...acct.values()].map((a) => a.ccy)]));
+  const rateCache = new Map<string, { rate: string; date: string }>();
+  const rateFor = async (ccy: string, date: string) => {
+    const key = `${ccy}|${date}`;
+    let r = rateCache.get(key);
+    if (!r) {
+      const res = await db.transaction((tx) => resolveRate(tx, { from: ccy, to: base, date, householdId: hid }));
+      r = { rate: res.rate, date: res.rateDate };
+      rateCache.set(key, r);
+    }
+    return r;
+  };
+
+  type TxRow = typeof transaction.$inferInsert;
+  const txRows: TxRow[] = [];
+  const splitRows: (typeof transactionSplit.$inferInsert)[] = [];
+  const byKey = new Map<string, { id: string; accountId: string; ccy: string; payeeId: string | null; categoryId: string | null }>();
+
+  const push = async (r: {
+    accountId: string;
+    ccy: string;
+    date: string;
+    amount: bigint;
+    type: "expense" | "income" | "transfer";
+    payeeId: string | null;
+    categoryId: string | null;
+    notes?: string | null;
+    transferId?: string | null;
+    refundOf?: string | null;
+  }) => {
+    const fx = await rateFor(r.ccy, r.date);
+    const amountBase = r.ccy === base ? r.amount : convert(r.amount, dec.get(r.ccy)!, dec.get(base)!, fx.rate);
+    const id = crypto.randomUUID();
+    txRows.push({
+      id,
+      householdId: hid,
+      accountId: r.accountId,
+      date: r.date,
+      amount: r.amount,
+      currency: r.ccy,
+      amountBase,
+      fxRate: fx.rate,
+      fxRateDate: fx.date,
+      fxRateSource: "auto",
+      type: r.type,
+      status: "cleared",
+      payeeId: r.payeeId,
+      notes: r.notes ?? null,
+      transferId: r.transferId ?? null,
+      refundOfTransactionId: r.refundOf ?? null,
+      categorizationSource: r.categoryId && r.type !== "transfer" ? "manual" : null,
+    });
+    splitRows.push({ householdId: hid, transactionId: id, categoryId: r.categoryId, amount: r.amount, amountBase });
+    return id;
+  };
+
+  for (const ev of plan.events) {
+    if (ev.kind === "tx") {
+      const a = acct.get(ev.account)!;
+      const sign = ev.usd < 0 ? -1n : 1n;
+      const amount = sign * minorOf(ev.usd, a.ccy);
+      const payeeId = names.get(ev.payee.toLowerCase())!;
+      const categoryId = catId(ev.category);
+      const id = await push({
+        accountId: a.id,
+        ccy: a.ccy,
+        date: ev.date,
+        amount,
+        type: amount < 0n ? "expense" : "income",
+        payeeId,
+        categoryId,
+        notes: ev.notes,
+      });
+      if (ev.key) byKey.set(ev.key, { id, accountId: a.id, ccy: a.ccy, payeeId, categoryId });
+    } else if (ev.kind === "refund") {
+      const o = byKey.get(ev.ofKey);
+      if (!o) continue;
+      await push({
+        accountId: o.accountId,
+        ccy: o.ccy,
+        date: ev.date,
+        amount: minorOf(ev.usd, o.ccy),
+        type: "expense",
+        payeeId: o.payeeId,
+        categoryId: o.categoryId,
+        refundOf: o.id,
+      });
+    } else {
+      const from = acct.get(ev.from)!;
+      const to = acct.get(ev.to)!;
+      const transferId = crypto.randomUUID();
+      const amountFrom = minorOf(ev.usd, from.ccy);
+      const amountTo = from.ccy === to.ccy ? amountFrom : minorOf(ev.usd, to.ccy);
+      await push({ accountId: from.id, ccy: from.ccy, date: ev.date, amount: -amountFrom, type: "transfer", payeeId: null, categoryId: null, transferId });
+      await push({ accountId: to.id, ccy: to.ccy, date: ev.date, amount: amountTo, type: "transfer", payeeId: null, categoryId: null, transferId });
+    }
+  }
+
+  // Parents first (refunds point at earlier rows), then splits, each in chunks.
+  for (let i = 0; i < txRows.length; i += CHUNK) await db.insert(transaction).values(txRows.slice(i, i + CHUNK));
+  for (let i = 0; i < splitRows.length; i += CHUNK) await db.insert(transactionSplit).values(splitRows.slice(i, i + CHUNK));
 }

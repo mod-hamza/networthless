@@ -110,6 +110,20 @@ export function emptyAction(): ActRow {
   return { key: nextKey(), type: "set_category", category: "", tags: [], payee: "", project: "", account: "" };
 }
 
+export type RulePrefill = { payee?: string; categoryId?: string };
+
+/** New-rule form seeded from /rules?payee=&category= (payee contains X -> set category Y). */
+export function prefilledForm(p: RulePrefill): RuleForm {
+  const form = emptyForm();
+  const payee = p.payee?.trim();
+  if (payee) {
+    form.name = payee.slice(0, 120);
+    form.conditions = [{ ...form.conditions[0], field: "payee", op: "contains", value: payee }];
+  }
+  if (p.categoryId) form.actions = [{ ...form.actions[0], type: "set_category", category: p.categoryId }];
+  return form;
+}
+
 export function emptyForm(): RuleForm {
   return { name: "", match: "all", enabled: true, conditions: [emptyCondition()], actions: [emptyAction()] };
 }

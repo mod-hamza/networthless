@@ -31,7 +31,7 @@ export function ConfidenceField({
 }) {
   const low = confidence !== null && confidence < CONFIDENCE_OK;
   const body = (
-    <div className={cn("rounded-md", low && "ring-2 ring-amber-500/70")} data-low-confidence={low || undefined}>
+    <div className={cn("rounded-md", low && "ring-2 ring-warning/70")} data-low-confidence={low || undefined}>
       {children}
     </div>
   );

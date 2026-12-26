@@ -1,4 +1,5 @@
 import type { AccountType } from "@/db/schema/accounts";
+import { CURRENCIES } from "@/db/currencies";
 
 /** Plain module: safe to import from server pages and client components. */
 
@@ -78,19 +79,14 @@ export const COMMON_CURRENCIES = [
   "KWD", "QAR", "TRY", "SGD", "HKD", "NZD", "SEK", "NOK", "DKK", "ZAR", "MXN", "BRL",
 ];
 
-const ZERO_DECIMALS = new Set([
-  "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
-]);
-const THREE_DECIMALS = new Set(["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"]);
+const DECIMALS = new Map(CURRENCIES.map((c) => [c.code, c.decimals]));
 
 /**
- * ISO 4217 minor-unit count. No service exposes currency decimals per account,
- * so pages use this. Base currency decimals come from getHousehold instead.
+ * Minor-unit count for sync/client use. Reads the same table that seeds the currency
+ * table (src/db/currencies.ts); servers that need DB truth call listCurrencies. Falls back to 2.
  */
 export function isoDecimals(code: string): number {
-  if (ZERO_DECIMALS.has(code)) return 0;
-  if (THREE_DECIMALS.has(code)) return 3;
-  return 2;
+  return DECIMALS.get(code) ?? 2;
 }
 
 /** Percent of credit limit in use. Null when no limit. Owed = negative available balance. */
