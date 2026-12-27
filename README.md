@@ -4,10 +4,10 @@
 
 It tracks accounts and transactions, plans budgets and goals, and can hand routine work to an optional AI agent that acts only within the permissions you set, with every change reversible.
 
-![Dashboard with demo data](docs/screenshots/dashboard.png)
+![Dashboard with example data](docs/screenshots/dashboard.png)
 
 <details>
-<summary>More screenshots (demo data)</summary>
+<summary>More screenshots (example data)</summary>
 
 ![Transactions](docs/screenshots/transactions.png)
 ![Landing page](docs/screenshots/landing.png)

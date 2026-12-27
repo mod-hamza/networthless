@@ -62,7 +62,6 @@ export const transaction = pgTable(
     /** FK-less on purpose (recurring.ts references transaction). */
     recurringOccurrenceId: uuid("recurring_occurrence_id"),
     attachmentId: uuid("attachment_id"),
-    isDemo: boolean("is_demo").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),

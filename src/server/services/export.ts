@@ -18,8 +18,8 @@ import { defineService } from "../service";
 /** Bump only on a breaking change to the full JSON shape. Documented in docs/EXPORT_SCHEMA.md. */
 export const EXPORT_SCHEMA_VERSION = 1;
 
-/** Columns dropped from every exported row. None of them is a secret; they are dropped because they are tenant or demo plumbing. */
-const DROPPED_COLUMNS = new Set(["householdId", "isDemo", "deletedAt"]);
+/** Columns dropped from every exported row. None of them is a secret; they are dropped because they are tenant plumbing. */
+const DROPPED_COLUMNS = new Set(["householdId", "deletedAt"]);
 
 const isRealDate = (s: string) => {
   const d = new Date(`${s}T00:00:00Z`);
@@ -66,7 +66,6 @@ function liveTransactions(householdId: string, f: TxFilter): SQL | undefined {
   return and(
     eq(transaction.householdId, householdId),
     isNull(transaction.deletedAt),
-    eq(transaction.isDemo, false),
     f.dateFrom ? gte(transaction.date, f.dateFrom) : undefined,
     f.dateTo ? lte(transaction.date, f.dateTo) : undefined,
     f.accountIds && f.accountIds.length > 0 ? inArray(transaction.accountId, f.accountIds) : undefined,
@@ -84,7 +83,7 @@ const dec = (m: Map<string, number>, code: string) => m.get(code) ?? 2;
 /**
  * Transactions as CSV, one line per split (or one line for an unsplit transaction).
  * Amounts are decimal strings in the transaction currency; amount_base is in the household base currency.
- * Demo rows and soft-deleted rows are never exported.
+ * Soft-deleted rows are never exported.
  */
 export const exportTransactionsCsv = defineService({
   name: "export.transactionsCsv",
@@ -218,7 +217,7 @@ function groupBy<T, K>(rows: T[], key: (r: T) => K): Map<K, T[]> {
  * Full household export, schema version 1 (docs/EXPORT_SCHEMA.md).
  * Whitelist by table: only the tables listed below are read. Auth, sessions, API tokens,
  * TOTP, agent and provider keys, notification channels, attachments and job logs are never read.
- * Soft-deleted rows and is_demo rows are skipped. Children (splits, allocations, ...) are kept only when their parent is exported.
+ * Soft-deleted rows are skipped. Children (splits, allocations, ...) are kept only when their parent is exported.
  */
 export const exportFullJson = defineService({
   name: "export.fullJson",
@@ -239,7 +238,7 @@ export const exportFullJson = defineService({
     const accountRows = await tx
       .select()
       .from(account)
-      .where(and(live(account), eq(account.isDemo, false)))
+      .where(live(account))
       .orderBy(asc(account.sortOrder), asc(account.id));
     const categoryRows = await tx.select().from(category).where(live(category));
     const tagRows = await tx.select().from(tag).where(live(tag));
@@ -247,7 +246,7 @@ export const exportFullJson = defineService({
     const txRows = await tx
       .select()
       .from(transaction)
-      .where(and(live(transaction), eq(transaction.isDemo, false)))
+      .where(live(transaction))
       .orderBy(asc(transaction.date), asc(transaction.id));
     const splitRows = await tx.select().from(transactionSplit).where(eq(transactionSplit.householdId, hid));
     const txTagRows = await tx.select().from(transactionTag).where(eq(transactionTag.householdId, hid));

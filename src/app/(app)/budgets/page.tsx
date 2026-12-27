@@ -14,6 +14,19 @@ import { progressTone } from "./progress-tone";
 
 export const metadata = { title: "Budgets" };
 
+/** "of <this period's limit>", or how far over when carried deficits leave no limit at all. */
+function Limit({ status }: { status: StatusDTO }) {
+  const available = BigInt(status.overall.available);
+  const limit = BigInt(status.overall.spent) + available;
+  const broke = limit <= 0n && available < 0n;
+  return (
+    <span className={broke ? "text-destructive" : "text-muted-foreground"}>
+      {broke ? " · over by " : " of "}
+      <Money minor={(broke ? -available : limit).toString()} currency={status.currency} decimals={status.decimals} />
+    </span>
+  );
+}
+
 export default async function BudgetsPage() {
   const ctx = await getContext();
   const [household, budgets] = await Promise.all([getHousehold(ctx, {}), listBudgets(ctx, {})]);
@@ -60,16 +73,7 @@ export default async function BudgetsPage() {
                         <span className="text-muted-foreground">Spent</span>
                         <span>
                           <Money minor={b.status.overall.spent} currency={b.status.currency} decimals={b.status.decimals} />
-                          {b.method === "tracking" ? null : (
-                            <span className="text-muted-foreground">
-                              {" of "}
-                              <Money
-                                minor={(BigInt(b.status.overall.spent) + BigInt(b.status.overall.available)).toString()}
-                                currency={b.status.currency}
-                                decimals={b.status.decimals}
-                              />
-                            </span>
-                          )}
+                          {b.method === "tracking" ? null : <Limit status={b.status} />}
                         </span>
                       </div>
                     </>

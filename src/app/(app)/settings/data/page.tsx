@@ -40,7 +40,6 @@ export default async function DataPage() {
               <DownloadIcon /> Everything (JSON)
             </a>
           </div>
-          <p className="text-xs text-muted-foreground">Demo data is never included.</p>
         </CardContent>
       </Card>
       <Card>

@@ -1,4 +1,4 @@
-import { DatabaseIcon, FlaskConicalIcon, HomeIcon, PaletteIcon, ShieldIcon, Trash2Icon, type LucideIcon, BellIcon, BotIcon, SendIcon, SparklesIcon } from "lucide-react";
+import { DatabaseIcon, HomeIcon, PaletteIcon, ShieldIcon, Trash2Icon, type LucideIcon, BellIcon, BotIcon, SendIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,7 +14,6 @@ const CARDS: { href: string; title: string; body: string; icon: LucideIcon }[] =
   { href: "/settings/telegram", title: "Telegram", body: "Link a chat to talk to your money from your phone.", icon: SendIcon },
   { href: "/settings/notifications", title: "Notifications", body: "Telegram, Discord, ntfy, webhooks and quiet hours.", icon: BellIcon },
   { href: "/settings/data", title: "Data", body: "Export your data and check backups.", icon: DatabaseIcon },
-  { href: "/settings/demo", title: "Demo mode", body: "Explore with fake data. Your real data stays put.", icon: FlaskConicalIcon },
   { href: "/trash", title: "Trash", body: "Restore things you deleted in a hurry.", icon: Trash2Icon },
 ];
 

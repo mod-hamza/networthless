@@ -12,7 +12,6 @@ Both require a signed-in session. Any household member can export, including vie
 ## What is excluded
 
 - Soft-deleted rows (`deleted_at` set) are skipped.
-- Demo rows (`is_demo = true`) are skipped in every table that has that column.
 - Secrets and credentials are never read. The export reads only the tables listed below. This means no password hashes, session tokens, API token hashes, TOTP secrets, recovery codes, encrypted LLM or provider keys, notification channel configs, agent logs, attachment files, job logs, or backup run logs.
 - Derived data is skipped (for example `budget_period_snapshot`, cached FX rates). It can be recomputed.
 
@@ -52,7 +51,7 @@ One object with `name`, `baseCurrency`, `timezone`, `firstDayOfWeek`, `trashRete
 
 ### accounts
 
-Every column of `account` except `householdId`, `isDemo`, `deletedAt`. Includes loan and card fields, `includeInNetWorth`, `agentVisible`, and `loanFundingAccountId`.
+Every column of `account` except `householdId`, `deletedAt`. Includes loan and card fields, `includeInNetWorth`, `agentVisible`, and `loanFundingAccountId`.
 
 ### categories, tags, payees
 
@@ -60,7 +59,7 @@ Every column except `householdId` and `deletedAt`. A category has `parentId`. A 
 
 ### transactions
 
-Every column of `transaction` except `householdId`, `isDemo`, `deletedAt`. Two extra arrays:
+Every column of `transaction` except `householdId`, `deletedAt`. Two extra arrays:
 
 - `splits`: each split row (`id`, `categoryId`, `amount`, `amountBase`, `note`, `projectId`, `excludeFromBudget`, timestamps). The splits sum to the transaction `amount`.
 - `tagIds`: IDs from `tags`.

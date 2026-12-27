@@ -38,7 +38,6 @@ export const account = pgTable(
     minPaymentValue: numeric("min_payment_value", { precision: 14, scale: 4 }),
     /** Optional account loan payments normally come from. */
     loanFundingAccountId: uuid("loan_funding_account_id"),
-    isDemo: boolean("is_demo").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),

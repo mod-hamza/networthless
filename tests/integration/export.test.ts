@@ -24,10 +24,6 @@ async function seed(ctx: Ctx) {
     .insert(account)
     .values({ householdId: h, name: "Savings", type: "bank", currency: "USD" })
     .returning();
-  const [demoAcct] = await db
-    .insert(account)
-    .values({ householdId: h, name: "DEMO_ACCOUNT_NAME", type: "bank", currency: "USD", isDemo: true })
-    .returning();
   const [food] = await db.insert(category).values({ householdId: h, name: "Food", type: "expense" }).returning();
   const [transport] = await db
     .insert(category)
@@ -102,21 +98,7 @@ async function seed(ctx: Ctx) {
     })
     .returning();
 
-  // Demo transaction on the real account: must never appear in any export.
-  await db.insert(transaction).values({
-    householdId: h,
-    accountId: checking.id,
-    date: "2026-01-06",
-    amount: -999n,
-    currency: "USD",
-    amountBase: -999n,
-    type: "expense",
-    status: "cleared",
-    notes: "DEMO_ROW_MARK",
-    isDemo: true,
-  });
-
-  return { checking, savings, demoAcct, food, transport, tx1, tx2, tx3 };
+  return { checking, savings, food, transport, tx1, tx2, tx3 };
 }
 
 describe("csvField (RFC 4180)", () => {
@@ -146,10 +128,8 @@ describe("exportTransactionsCsv", () => {
 
     expect(csv.startsWith(header + "\r\n")).toBe(true);
     expect(csv.endsWith("\r\n")).toBe(true);
-    // Order: date, then id. Demo row is absent.
+    // Order: date, then id.
     expect(csv).toBe([header, row1, row2a, row2b, row3].join("\r\n") + "\r\n");
-    expect(csv).not.toContain("DEMO_ROW_MARK");
-    expect(csv).not.toContain("DEMO_ACCOUNT_NAME");
   });
 
   it("filters by dateFrom, dateTo and accountIds; ignores other keys", async () => {
@@ -208,11 +188,10 @@ describe("exportTransactionsCsv", () => {
 });
 
 describe("exportFullJson", () => {
-  it("is versioned, uses string money, nests splits and tags, and skips demo rows", async () => {
+  it("is versioned, uses string money, nests splits and tags", async () => {
     const a = await makeUser();
     await seed(a.ctx);
     const raw = await exportFullJson(a.ctx, {});
-    const text = JSON.stringify(raw);
     const data = raw as {
       schemaVersion: number;
       household: { name: string; baseCurrency: string };
@@ -227,8 +206,6 @@ describe("exportFullJson", () => {
     expect(data.categories.map((x) => x.name)).toEqual(expect.arrayContaining(["Food", "Transport"]));
 
     expect(data.transactions).toHaveLength(3);
-    expect(text).not.toContain("DEMO_ROW_MARK");
-    expect(text).not.toContain("DEMO_ACCOUNT_NAME");
 
     const tx1 = data.transactions.find((t) => t.notes === 'says "hi"\nthere')!;
     expect(tx1.amount).toBe("-1250");

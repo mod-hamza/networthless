@@ -621,7 +621,8 @@ export type CategoryStatus = CategoryLine & {
 };
 
 function pctOf(spent: bigint, base: bigint): number {
-  if (base <= 0n) return spent > 0n ? 100 : 0;
+  // Carried-over deficits can wipe out the whole period: that is over budget, not merely full.
+  if (base <= 0n) return spent > base ? 101 : 0;
   return Number((spent * 100n) / base);
 }
 

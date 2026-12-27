@@ -22,7 +22,6 @@ type TxOpts = {
   categoryId?: string;
   payeeId?: string;
   deleted?: boolean;
-  demo?: boolean;
   currency?: string;
 };
 
@@ -52,7 +51,6 @@ async function mkTx(ctx: Context, o: TxOpts) {
       status: o.status ?? "cleared",
       payeeId: o.payeeId,
       deletedAt: o.deleted ? new Date() : null,
-      isDemo: o.demo ?? false,
     })
     .returning();
   await db.insert(transactionSplit).values({ householdId: ctx.householdId, transactionId: t!.id, categoryId: o.categoryId, amount: o.amount, amountBase: o.amountBase ?? o.amount });
@@ -62,7 +60,7 @@ async function mkTx(ctx: Context, o: TxOpts) {
 const RANGE = { dateFrom: "2025-03-01", dateTo: "2025-04-30" };
 
 describe("reports", () => {
-  it("spendingByCategory: base currency, excludes drafts/deleted/transfers/demo, drill-down", async () => {
+  it("spendingByCategory: base currency, excludes drafts/deleted/transfers, drill-down", async () => {
     const { ctx } = await makeUser();
     const a = await mkAccount(ctx);
     const food = await mkCat(ctx, "Food");
@@ -80,7 +78,6 @@ describe("reports", () => {
     await mkTx(ctx, { accountId: a.id, date: "2025-03-10", amount: -9999n, categoryId: fun.id, status: "draft" });
     await mkTx(ctx, { accountId: a.id, date: "2025-03-10", amount: -9999n, categoryId: fun.id, deleted: true });
     await mkTx(ctx, { accountId: a.id, date: "2025-03-10", amount: -9999n, categoryId: fun.id, type: "transfer" });
-    await mkTx(ctx, { accountId: a.id, date: "2025-03-10", amount: -9999n, categoryId: fun.id, demo: true });
     await mkTx(ctx, { accountId: a.id, date: "2025-05-10", amount: -9999n, categoryId: fun.id }); // outside range
     await mkTx(ctx, { accountId: a.id, date: "2025-03-11", amount: 5000n, categoryId: fun.id }); // income
 
@@ -134,15 +131,6 @@ describe("reports", () => {
     expect((await spendingByCategory(ctx, RANGE)).total).toBe("800");
     expect((await spendingByCategory({ ...ctx, actor: "agent" }, RANGE)).total).toBe("100");
     expect((await recentTransactions({ ...ctx, actor: "agent" }, { limit: 10 })).length).toBe(1);
-  });
-
-  it("demo rows count only in a household with no real transactions", async () => {
-    const { ctx } = await makeUser();
-    const a = await mkAccount(ctx);
-    await mkTx(ctx, { accountId: a.id, date: "2025-03-05", amount: -100n, demo: true });
-    expect((await spendingByCategory(ctx, RANGE)).total).toBe("100");
-    await mkTx(ctx, { accountId: a.id, date: "2025-03-06", amount: -50n });
-    expect((await spendingByCategory(ctx, RANGE)).total).toBe("50");
   });
 
   it("incomeVsExpenses: monthly buckets with gap fill and net; weekly", async () => {

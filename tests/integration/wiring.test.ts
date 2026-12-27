@@ -14,6 +14,9 @@ import { createRule } from "@/server/services/rules";
 import { mergeCategories } from "@/server/services/categories";
 import { recordCorrection } from "@/server/services/categorize";
 import { confirmDraft, createTransaction, getTransaction, updateTransaction } from "@/server/services/transactions";
+import { ConflictError } from "@/server/errors";
+import { createAccount } from "@/server/services/accounts";
+import { updateHousehold } from "@/server/services/household";
 
 async function fixture() {
   const { ctx } = await makeUser();
@@ -191,5 +194,15 @@ describe("listBudgetMoves", () => {
 
     const other = await fixture();
     await expect(listBudgetMoves(other.ctx, { budgetId: b.id })).rejects.toThrow(/not found/i);
+  });
+});
+
+describe("base currency lock", () => {
+  it("allows a change before the first transaction and refuses it after", async () => {
+    const { ctx } = await makeUser();
+    await updateHousehold(ctx, { baseCurrency: "EUR" });
+    const a = await createAccount(ctx, { name: "Main", type: "bank", currency: "EUR" });
+    await createTransaction(ctx, { accountId: a.id, date: "2026-01-05", amount: -100n, type: "expense" });
+    await expect(updateHousehold(ctx, { baseCurrency: "GBP" })).rejects.toBeInstanceOf(ConflictError);
   });
 });

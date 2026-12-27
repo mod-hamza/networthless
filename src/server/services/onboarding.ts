@@ -1,15 +1,14 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { db } from "@/db";
 import { account } from "@/db/schema/accounts";
 import { household } from "@/db/schema/identity";
 import { currency } from "@/db/schema/money";
 import { userPreference } from "@/db/schema/reporting";
-import { transaction } from "@/db/schema/transactions";
 import { isValidTimezone } from "@/lib/dates";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors";
 import { defineService } from "../service";
-import { isDemoHousehold, mergePref } from "./demo";
-import { updateHousehold } from "./household";
+import { hasTransactions, updateHousehold } from "./household";
 
 export const ONBOARDING_STEPS = [
   "welcome",
@@ -24,6 +23,17 @@ export const ONBOARDING_STEPS = [
 ] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
+/** Shallow-merge `patch` into the user's preference blob. */
+async function mergePref(householdId: string, userId: string, patch: Record<string, unknown>) {
+  await db
+    .insert(userPreference)
+    .values({ householdId, userId, data: patch })
+    .onConflictDoUpdate({
+      target: [userPreference.householdId, userPreference.userId],
+      set: { data: sql`${userPreference.data} || ${JSON.stringify(patch)}::jsonb`, updatedAt: new Date() },
+    });
+}
+
 type OnboardingData = { step?: number; completed?: boolean };
 
 /** Base currency is fixed once any non-deleted transaction exists. */
@@ -32,14 +42,7 @@ export const isBaseCurrencyLocked = defineService({
   action: "household.read",
   input: z.object({}),
   write: false,
-  async handler(ctx, _input, tx) {
-    const [row] = await tx
-      .select({ id: transaction.id })
-      .from(transaction)
-      .where(and(eq(transaction.householdId, ctx.householdId), isNull(transaction.deletedAt)))
-      .limit(1);
-    return Boolean(row);
-  },
+  handler: (ctx, _input, tx) => hasTransactions(tx, ctx.householdId),
 });
 
 export const getOnboardingState = defineService({
@@ -52,9 +55,9 @@ export const getOnboardingState = defineService({
       .select({ data: userPreference.data })
       .from(userPreference)
       .where(and(eq(userPreference.householdId, ctx.householdId), eq(userPreference.userId, ctx.userId)));
-    const data = (pref?.data ?? {}) as { demo?: boolean; onboarding?: OnboardingData };
+    const data = (pref?.data ?? {}) as { onboarding?: OnboardingData };
     const ob = data.onboarding ?? {};
-    let completed = Boolean(ob.completed) || data.demo === true;
+    let completed = Boolean(ob.completed);
     if (!completed && !data.onboarding) {
       // Households that predate the wizard: any account means they are already set up.
       const [a] = await tx
@@ -75,7 +78,6 @@ export const saveOnboardingStep = defineService({
   input: z.object({ step: z.number().int().min(0).max(ONBOARDING_STEPS.length - 1) }),
   write: false,
   async handler(ctx, input) {
-    if (await isDemoHousehold(ctx)) return { step: input.step };
     await mergePref(ctx.householdId, ctx.userId, { onboarding: { step: input.step, completed: false } });
     return { step: input.step };
   },
@@ -120,11 +122,7 @@ export const setBaseCurrency = defineService({
       .where(and(eq(household.id, ctx.householdId), isNull(household.deletedAt)));
     if (!h) throw new ValidationError("Household not found");
     if (h.baseCurrency === input.baseCurrency) return { baseCurrency: h.baseCurrency };
-    const [t] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(transaction)
-      .where(and(eq(transaction.householdId, ctx.householdId), isNull(transaction.deletedAt)));
-    if ((t?.n ?? 0) > 0) throw new ConflictError("Base currency is locked after the first transaction");
+    if (await hasTransactions(tx, ctx.householdId)) throw new ConflictError("Base currency is locked after the first transaction");
     return { baseCurrency: input.baseCurrency };
   },
 });

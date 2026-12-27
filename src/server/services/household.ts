@@ -2,9 +2,21 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { currency } from "@/db/schema/money";
 import { household } from "@/db/schema/identity";
+import { transaction } from "@/db/schema/transactions";
+import type { Tx } from "@/db";
 import { isValidTimezone } from "@/lib/dates";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { defineService } from "../service";
+
+/** The base currency is fixed once any non-deleted transaction exists. */
+export async function hasTransactions(tx: Tx, householdId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: transaction.id })
+    .from(transaction)
+    .where(and(eq(transaction.householdId, householdId), isNull(transaction.deletedAt)))
+    .limit(1);
+  return Boolean(row);
+}
 
 const visible = (householdId: string) => and(eq(household.id, householdId), isNull(household.deletedAt));
 
@@ -47,8 +59,7 @@ export const updateHousehold = defineService({
     if (input.baseCurrency !== undefined && input.baseCurrency !== before.baseCurrency) {
       const [c] = await tx.select().from(currency).where(eq(currency.code, input.baseCurrency));
       if (!c) throw new ValidationError("Unknown currency");
-      // Phase 1+: block once transactions exist. Hook point for that check:
-      if (await baseCurrencyLocked(ctx.householdId)) throw new ConflictError("Base currency is locked after the first transaction");
+      if (await hasTransactions(tx, ctx.householdId)) throw new ConflictError("Base currency is locked after the first transaction");
     }
 
     const patch = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
@@ -59,8 +70,3 @@ export const updateHousehold = defineService({
     return after;
   },
 });
-
-/** Replaced in Phase 1 with "any non-deleted transaction exists for this household". */
-async function baseCurrencyLocked(_householdId: string): Promise<boolean> {
-  return false;
-}

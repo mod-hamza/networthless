@@ -38,8 +38,7 @@ const BASE_AMOUNT = halfEven(
 
 /**
  * Row filter shared by every report. Aliases: t = transaction, s = transaction_split, a = account.
- * Excludes drafts and soft-deleted rows. Demo rows count only when the household has no real
- * (non-demo) transactions, i.e. it is a demo household. Agent actors only see agent_visible accounts.
+ * Excludes drafts and soft-deleted rows. Agent actors only see agent_visible accounts.
  */
 function scope(ctx: Context, opts: { accountIds?: string[]; includeTransfers?: boolean; dateFrom?: string; dateTo?: string }): SQL {
   const hid = ctx.householdId;
@@ -49,8 +48,6 @@ function scope(ctx: Context, opts: { accountIds?: string[]; includeTransfers?: b
     sql`a.household_id = ${hid}`,
     sql`t.deleted_at is null`,
     sql`t.status in ('pending', 'cleared')`,
-    sql`(t.is_demo = false or not exists (
-      select 1 from transaction r where r.household_id = ${hid} and r.deleted_at is null and r.is_demo = false))`,
   ];
   if (!opts.includeTransfers) parts.push(sql`t.type <> 'transfer'`);
   if (ctx.actor === "agent") parts.push(sql`a.agent_visible = true`);
@@ -308,8 +305,6 @@ export const recentTransactions = defineService({
           order by abs(s.amount) desc, s.id limit 1
         ) cat on true
         where t.household_id = ${hid} and t.deleted_at is null and t.status in ('pending', 'cleared')
-          and (t.is_demo = false or not exists (
-            select 1 from transaction r where r.household_id = ${hid} and r.deleted_at is null and r.is_demo = false))
           ${ctx.actor === "agent" ? sql`and a.agent_visible = true` : sql``}
         order by t.date desc, t.created_at desc, t.id desc
         limit ${input.limit}
