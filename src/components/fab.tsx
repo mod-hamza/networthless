@@ -34,7 +34,7 @@ export function Fab() {
         onClick={() => setOpen(true)}
         whileHover={reduced ? undefined : { rotate: [0, -12, 12, -8, 8, 0], scale: 1.06, transition: { duration: 0.5 } }}
         whileTap={reduced ? undefined : { scale: 0.92 }}
-        className="fixed bottom-20 right-4 z-40 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60 md:bottom-6 md:right-6"
+        className="fixed bottom-20 right-4 z-40 grid size-12 place-items-center rounded-full border-2 border-foreground bg-accent text-accent-foreground shadow-lg md:bottom-6 md:right-6"
       >
         <PlusIcon className="size-5" />
       </motion.button>

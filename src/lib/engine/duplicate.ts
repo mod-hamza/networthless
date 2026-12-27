@@ -1,7 +1,7 @@
 import { diffDays } from "./cal";
 
 /**
- * Duplicate-transaction heuristics (PRD 6.13). Hard gate: same account and exactly the same amount and
+ * Duplicate-transaction heuristics. Hard gate: same account and exactly the same amount and
  * |days apart| <= MAX_DAYS. Among gate-passing pairs, score = 0.5 * dateScore + 0.5 * payeeSimilarity, where
  * dateScore = 1 - days / (MAX_DAYS + 1) and payeeSimilarity is trigram Jaccard (pg_trgm style).
  */

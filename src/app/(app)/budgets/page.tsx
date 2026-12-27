@@ -44,7 +44,7 @@ export default async function BudgetsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {statuses.map((b) => (
             <Link key={b.id} href={`/budgets/${b.id}`} className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
-              <Card className="h-full transition-colors hover:bg-accent/40">
+              <Card className="h-full transition-colors hover:bg-secondary">
                 <CardHeader className="gap-2">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="truncate text-base">{b.name}</CardTitle>

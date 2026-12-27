@@ -1,6 +1,18 @@
 # Net Worthless
 
-Net Worthless is a self-hosted budget tracker. It runs on your own server, keeps data in your own Postgres, and asks for nothing but a password. It tracks accounts and transactions, plans budgets and goals, and can hand routine work to an AI agent. The agent acts only within the permissions you set, and every change it makes can be rolled back.
+**The receipt for your entire life.** A self-hosted personal finance app: track what you own, what you owe and where it went, in any currency. Your server, your Postgres. No bank sync, no SaaS, no tracking.
+
+It tracks accounts and transactions, plans budgets and goals, and can hand routine work to an optional AI agent that acts only within the permissions you set, with every change reversible.
+
+![Dashboard with demo data](docs/screenshots/dashboard.png)
+
+<details>
+<summary>More screenshots (demo data)</summary>
+
+![Transactions](docs/screenshots/transactions.png)
+![Landing page](docs/screenshots/landing.png)
+
+</details>
 
 ## Features
 
@@ -14,6 +26,11 @@ Net Worthless is a self-hosted budget tracker. It runs on your own server, keeps
 ## Quick start (Docker Compose)
 
 Requirements: Docker with the Compose plugin, `openssl`, and `age` (for backups).
+
+```sh
+git clone https://github.com/mod-hamza/networthless.git
+cd networthless
+```
 
 1. Copy the example file:
 
@@ -37,7 +54,7 @@ Requirements: Docker with the Compose plugin, `openssl`, and `age` (for backups)
 
    Set `BACKUP_AGE_RECIPIENT` to the printed public key (`age1...`). Keep the private key file off the server. The backup service will not start without the public key. See [docs/BACKUP.md](docs/BACKUP.md).
 
-4. Set `POSTGRES_PASSWORD` in `.env` to a real value.
+4. Set `POSTGRES_PASSWORD` in `.env`. Compose refuses to start without it. Use letters and digits (`openssl rand -hex 24`).
 
 5. Start the stack:
 
@@ -47,7 +64,7 @@ Requirements: Docker with the Compose plugin, `openssl`, and `age` (for backups)
 
    The app runs migrations on start and serves on port 3000.
 
-6. Open http://localhost:3000, go to Register, and create the first account. The onboarding wizard runs next: currency, region, accounts, budget, starter categories, AI providers, notifications.
+6. Open http://localhost:3000, go to Register, and create the first account. Registration then closes; set `ALLOW_REGISTRATION=true` to let others sign up. Do this before exposing the server, because whoever registers first owns it. The onboarding wizard runs next: currency, region, accounts, budget, starter categories, AI providers, notifications.
 
 ## Reverse proxy and HTTPS
 
@@ -69,13 +86,13 @@ Every variable the app, scripts, tests, and Compose files read. Empty or unset m
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | none (dev example uses port 5433) | Postgres connection string. Compose sets it for the app. |
-| `POSTGRES_PASSWORD` | empty (Compose falls back to `networthless`) | Password for the `db` container. Set it. |
+| `POSTGRES_PASSWORD` | none (Compose refuses to start) | Password for the `db` container. |
 | `TEST_DATABASE_URL` | `...localhost:5433/networthless_test` | Integration test database (`pnpm test:int`). |
 | `DATABASE_URL_E2E` | built-in in `e2e/global-setup.ts` | Override for the Playwright test database. |
 | `MASTER_KEY` | none (dev uses an insecure key with a warning; production refuses to start) | 32 random bytes, base64. Encrypts stored secrets at rest. Required. |
 | `COOKIE_SECURE` | `false` | `true` adds the `Secure` flag to session cookies. Use with HTTPS. |
 | `TRUSTED_PROXIES` | empty (header ignored) | Comma-separated proxy IPs or IPv4 CIDRs allowed to set `X-Forwarded-For`. |
-| `ALLOW_REGISTRATION` | `true` | `false` closes registration once a user exists. |
+| `ALLOW_REGISTRATION` | `false` | The first account can always be created. `true` lets anyone else register. |
 | `APP_URL` | empty (relative links) | Public base URL for links in notifications and Telegram replies. |
 | `NEXT_PUBLIC_APP_URL` | empty | Fallback for `APP_URL` in notifications. |
 | `PORT` | `3000` | HTTP port. Also sets the PDF renderer's default URL. |
@@ -176,11 +193,18 @@ docs/               Project documentation
 
 ## Documentation
 
+- [ARCHITECTURE](docs/ARCHITECTURE.md): how it fits together, scope and known limitations.
 - [CONVENTIONS](docs/CONVENTIONS.md): adding a domain, tenancy, money, and date rules.
-- [DECISIONS](docs/DECISIONS.md): provider, approvals, retention, and project spend choices.
 - [UI](docs/UI.md): UI kit, motion, commands.
 - [AGENT](docs/AGENT.md): agent architecture, permissions, rollback.
 - [MCP](docs/MCP.md) and [TELEGRAM](docs/TELEGRAM.md): integrations.
 - [BACKUP](docs/BACKUP.md): backups and restore.
 - [EXPORT_SCHEMA](docs/EXPORT_SCHEMA.md): full JSON export, version 1.
-- [FOLLOWUPS](docs/FOLLOWUPS.md): open items.
+
+## Contributing and security
+
+See [CONTRIBUTING](CONTRIBUTING.md). Report vulnerabilities privately, as described in [SECURITY](SECURITY.md).
+
+## License
+
+[AGPL-3.0](LICENSE). You can run and modify it freely. If you offer a modified version to others over a network, you must publish your changes under the same license.

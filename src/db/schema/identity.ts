@@ -91,7 +91,7 @@ export const loginAttempt = pgTable(
   ],
 );
 
-/** Stub for Phase 5 (MCP/Telegram). Not used yet. */
+/** API tokens for MCP clients. */
 export const apiToken = pgTable("api_token", {
   id: id(),
   householdId: uuid("household_id")

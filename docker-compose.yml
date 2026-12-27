@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: networthless
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-networthless}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: networthless
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -25,11 +25,11 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://networthless:${POSTGRES_PASSWORD:-networthless}@db:5432/networthless
+      DATABASE_URL: postgres://networthless:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/networthless
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       MASTER_KEY: ${MASTER_KEY:-}
-      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       ATTACHMENTS_DIR: /data/attachments
     volumes:
       - attachments:/data/attachments
@@ -43,7 +43,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://networthless:${POSTGRES_PASSWORD:-networthless}@db:5432/networthless
+      DATABASE_URL: postgres://networthless:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/networthless
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
       BACKUP_CRON: "${BACKUP_CRON:-0 3 * * *}"
     volumes:

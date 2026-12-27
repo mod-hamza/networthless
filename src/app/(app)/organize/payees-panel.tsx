@@ -131,7 +131,7 @@ function PayeeRow({
             <button
               type="button"
               aria-label={`Remove alias ${a.alias}`}
-              className="rounded-sm p-0.5 hover:bg-accent"
+              className="rounded-sm p-0.5 hover:bg-secondary"
               onClick={() => void notify(removePayeeAliasAction(a.id), "Alias removed")}
             >
               <X className="size-3" />

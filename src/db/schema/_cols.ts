@@ -10,7 +10,7 @@ export const householdId = () =>
 /** Signed minor-unit money column (bigint). Pair with a `currency` text column. */
 export const minor = (name: string) => bigint(name, { mode: "bigint" });
 
-/** Encrypted blob (app-level encryption, PRD 10.4). */
+/** Encrypted blob (app-level encryption). */
 export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
     return "bytea";

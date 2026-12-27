@@ -1,4 +1,4 @@
-/** Optional starter template offered by onboarding (PRD 7). Editable; never force-seeded. */
+/** Optional starter template offered by onboarding. Editable; never force-seeded. */
 export type StarterCategory = {
   name: string;
   type: "expense" | "income";

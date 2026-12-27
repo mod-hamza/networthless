@@ -198,7 +198,7 @@ export function DashboardGrid({
               <div key={it.i} className="relative">
                 {nodes[it.type]}
                 {customizing ? (
-                  <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between rounded-t-xl border-b bg-background/90 px-2 py-1 backdrop-blur">
+                  <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between border-b bg-background/90 px-2 py-1 backdrop-blur">
                     <span className="nw-drag flex cursor-grab items-center gap-1 text-xs text-muted-foreground active:cursor-grabbing">
                       <GripVerticalIcon className="size-4" /> {WIDGET_META[it.type].title}
                     </span>

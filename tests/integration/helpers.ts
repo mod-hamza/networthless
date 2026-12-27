@@ -1,5 +1,7 @@
 // Must be imported before any "@/db" consumer so the shared client targets the test DB.
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://networthless:networthless@localhost:5433/networthless_test";
+// Tests create many users; the closed-by-default case is covered in auth.test.ts.
+process.env.ALLOW_REGISTRATION = "true";
 
 import { db } from "@/db";
 import { loginAttempt } from "@/db/schema/identity";

@@ -14,7 +14,7 @@ import { NotFoundError } from "../errors";
 import { defineService, type Helpers } from "../service";
 import { emit } from "./notifications";
 
-/** PRD 6.13 anomaly alerts: robust median/MAD baselines over the trailing 6 months. */
+/** Anomaly alerts: robust median/MAD baselines over the trailing 6 months. */
 
 export const SENSITIVITIES = ["low", "med", "high"] as const;
 export type Sensitivity = (typeof SENSITIVITIES)[number];

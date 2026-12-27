@@ -1,4 +1,4 @@
-# Telegram bot (PRD 9.8)
+# Telegram bot
 
 Long polling with grammY. No webhook, no public URL needed.
 
@@ -27,7 +27,7 @@ Only private chats are served. Groups are ignored. An unlinked chat gets "Not li
 - Free text goes to the agent (`source = telegram`).
 - Voice notes are transcribed (needs an STT provider in Settings > Providers). The transcript is echoed before the agent answers.
 - A photo of a receipt is stored as an attachment, read by OCR and saved as a draft transaction for the review queue. The reply links to it.
-- When a change needs approval, the bot sends a card with Approve and Reject buttons. The button press checks that the chat is linked and that the approval belongs to the same household. Bulk-limit approvals say "approve in web UI" and cannot be approved from Telegram (see docs/DECISIONS.md).
+- When a change needs approval, the bot sends a card with Approve and Reject buttons. The button press checks that the chat is linked and that the approval belongs to the same household. Bulk-limit approvals say "approve in web UI" and cannot be approved from Telegram.
 - Master switch off: every reply is "Agent is off." (linking still works).
 
 Everything runs as the agent actor: hidden accounts stay hidden, and the permission matrix applies.

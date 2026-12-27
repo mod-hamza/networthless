@@ -1,4 +1,4 @@
-/** Deterministic quick-add parser (PRD 9.7 fallback). No LLM, no network. */
+/** Deterministic quick-add parser. No LLM, no network. */
 
 export type ParsedEntry = {
   /** Positive decimal string in major units, e.g. "12.50". */

@@ -17,7 +17,7 @@ import { convert, toMinor } from "@/lib/money";
 import { currencyDecimals, resolveRate } from "../fx-lookup";
 
 /**
- * Demo mode (PRD 7). The sandbox is a separate household owned by the same user.
+ * Demo mode. The sandbox is a separate household owned by the same user.
  * There is no is_demo column on household, so the marker lives in user_preference.data:
  *   demo household row:  { demo: true, realHouseholdId, seeded }
  *   real household row:  { demoHouseholdId }
@@ -60,7 +60,7 @@ export async function mergePref(householdId: string, userId: string, patch: Reco
     });
 }
 
-/** True when the caller's active household is the demo sandbox. The orchestrator mounts the banner from this. */
+/** True when the caller's active household is the demo sandbox. Drives the demo banner. */
 export async function isDemoHousehold(ctx: Pick<Context, "householdId" | "userId">): Promise<boolean> {
   return (await readPref(ctx.householdId, ctx.userId)).demo === true;
 }

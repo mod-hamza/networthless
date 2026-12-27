@@ -1,4 +1,4 @@
-# MCP server (PRD 9.9)
+# MCP server
 
 Net Worthless exposes the in-app agent's tools to MCP clients over Streamable HTTP.
 

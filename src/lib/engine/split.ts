@@ -1,5 +1,5 @@
 /**
- * Shared-expense splitting + IOU balances (PRD 6.8). Money = bigint minor units.
+ * Shared-expense splitting + IOU balances. Money = bigint minor units.
  * Remainder rule (largest remainder, deterministic): each participant gets floor(total * weight / sumWeights);
  * leftover minor units go one each to the largest fractional remainders, ties broken by participant order.
  * Result always sums exactly to `total`. Negative totals (refunds) split by magnitude and keep the sign.

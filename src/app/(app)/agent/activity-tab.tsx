@@ -86,7 +86,7 @@ export function ActivityTab() {
       <ul className="divide-y rounded-lg border">
         {(rows ?? []).map((r) => (
           <li key={r.id}>
-            <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
+            <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm">{r.prompt}</p>
                 <p className="text-xs text-muted-foreground">{fmt(r.createdAt)}</p>

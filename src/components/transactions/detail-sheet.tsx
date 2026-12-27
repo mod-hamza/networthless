@@ -236,7 +236,7 @@ export function DetailSheet({
       key={`${label}${l.id}`}
       type="button"
       onClick={() => onOpenOther(l.id)}
-      className="flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm hover:bg-accent/50"
+      className="flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm hover:bg-secondary"
     >
       <span>
         {label} <span className="text-muted-foreground">{l.date}</span>

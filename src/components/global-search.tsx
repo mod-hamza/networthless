@@ -28,7 +28,7 @@ const GROUPS: { key: keyof Results; title: string; href: (h: Hit) => string }[] 
   { key: "projects", title: "Projects", href: () => "/more" },
 ];
 
-/** Header search popover. The orchestrator mounts it; it also registers a palette command. */
+/** Header search popover. Mounted in the app header; it also registers a palette command. */
 export function GlobalSearch() {
   const router = useRouter();
   const [open, setOpen] = useState(false);

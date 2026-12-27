@@ -1,6 +1,6 @@
 import { addMonths, parseDate } from "./cal";
 
-/** Goal math (PRD 6.5 sinking funds, 6.7 goals). Money = bigint minor units; dates "YYYY-MM-DD". */
+/** Goal math. Money = bigint minor units; dates "YYYY-MM-DD". */
 
 /** ceil(a / b) for a >= 0, b > 0. */
 function ceilDiv(a: bigint, b: bigint): bigint {

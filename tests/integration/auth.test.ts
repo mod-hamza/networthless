@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { clearAttempts, db, makeUser, PASSWORD, uniqueEmail } from "./helpers";
 import { currency } from "@/db/schema/money";
 import { session } from "@/db/schema/identity";
-import { ConflictError, RateLimitedError, UnauthenticatedError, ValidationError } from "@/server/errors";
+import { ConflictError, ForbiddenError, RateLimitedError, UnauthenticatedError, ValidationError } from "@/server/errors";
 import {
   adminResetPassword,
   adminUnlock,
@@ -125,5 +125,17 @@ describe("lockout", () => {
     expect(await resolveSession(token)).toBeNull();
     await expect(login({ email, password: PASSWORD })).rejects.toBeInstanceOf(UnauthenticatedError);
     expect(await login({ email, password: "a brand new long password" })).toBeTruthy();
+  });
+});
+
+describe("registration default", () => {
+  it("is closed once a user exists unless ALLOW_REGISTRATION=true", async () => {
+    await makeUser();
+    delete process.env.ALLOW_REGISTRATION;
+    try {
+      await expect(register({ name: "x", email: uniqueEmail(), password: PASSWORD })).rejects.toBeInstanceOf(ForbiddenError);
+    } finally {
+      process.env.ALLOW_REGISTRATION = "true";
+    }
   });
 });

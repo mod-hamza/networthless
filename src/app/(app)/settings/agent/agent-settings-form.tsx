@@ -149,7 +149,7 @@ export function AgentSettingsForm({
                             onClick={() => current !== l && setLevel(a, l)}
                             className={cn(
                               "rounded px-2.5 py-1 text-xs font-medium capitalize outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
-                              current === l ? (l === "deny" ? "bg-destructive text-white" : l === "allow" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground") : "text-muted-foreground hover:bg-accent",
+                              current === l ? (l === "deny" ? "bg-destructive text-destructive-foreground" : l === "allow" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground") : "text-muted-foreground hover:bg-secondary",
                             )}
                           >
                             {l}

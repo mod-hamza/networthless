@@ -12,7 +12,7 @@ import type { Context } from "../context";
 import { ConflictError, NotFoundError } from "../errors";
 import { defineService } from "../service";
 
-/** PRD 6.13. Same account + exact amount + date within MAX_DAYS + payee trigram similarity >= MIN_SIMILARITY. */
+/** Same account + exact amount + date within MAX_DAYS + payee trigram similarity >= MIN_SIMILARITY. */
 export const MIN_SIMILARITY = 0.4;
 const SCAN_DAYS = 120;
 const SCAN_LIMIT = 500;

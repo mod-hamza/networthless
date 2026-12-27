@@ -2,6 +2,7 @@ import { LogOutIcon } from "lucide-react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppShellClient } from "@/components/app-shell-client";
+import { Logo } from "@/components/logo";
 import { GlobalSearch } from "@/components/global-search";
 import { NotificationBell } from "@/components/notification-bell";
 import { PageTransition } from "@/components/motion";
@@ -25,17 +26,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[14rem_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r md:flex">
-        <div className="flex h-14 items-center px-5 font-semibold tracking-tight">
-          Net <span className="text-primary">Worthless</span>
+      <aside className="on-sidebar sticky top-0 hidden h-dvh flex-col bg-sidebar text-sidebar-foreground md:flex">
+        <div className="flex h-14 shrink-0 items-center px-5">
+          <Logo className="text-lg" />
         </div>
         <SidebarNav />
       </aside>
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur">
-          <span className="truncate text-sm text-muted-foreground md:hidden">
-            Net <span className="font-semibold text-primary">Worthless</span>
-          </span>
+          <Logo className="text-base md:hidden" />
           <span className="hidden truncate text-sm text-muted-foreground md:block">{household.name}</span>
           <div className="flex items-center gap-1">
             <GlobalSearch />
@@ -50,9 +49,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         {demo ? (
-          <div className="flex items-center justify-center gap-2 border-b bg-primary/10 px-4 py-1.5 text-xs">
+          <div className="flex items-center justify-center gap-2 bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground">
             <span>Demo mode. None of this money is real (unlike yours).</span>
-            <Link href="/settings/demo" className="font-medium text-primary underline-offset-2 hover:underline">
+            <Link href="/settings/demo" className="underline underline-offset-2">
               Exit demo
             </Link>
           </div>

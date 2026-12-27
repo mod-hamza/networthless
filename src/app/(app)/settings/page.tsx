@@ -25,7 +25,7 @@ export default function SettingsPage() {
       <ul className="grid gap-3 sm:grid-cols-2">
         {CARDS.map(({ href, title, body, icon: Icon }) => (
           <li key={href}>
-            <Link href={href} className="block rounded-xl transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring">
+            <Link href={href} className="block transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring">
               <Card className="h-full">
                 <CardContent className="flex items-start gap-3">
                   <Icon className="mt-0.5 size-5 text-primary" />

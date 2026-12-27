@@ -46,7 +46,7 @@ export function TemplateRow({
                 type="button"
                 disabled={busy}
                 onClick={() => onUse(t)}
-                className="rounded-full border bg-background px-3 py-1 text-sm hover:bg-accent disabled:opacity-50"
+                className="rounded-full border bg-background px-3 py-1 text-sm hover:bg-secondary disabled:opacity-50"
               >
                 {t.name}
               </button>

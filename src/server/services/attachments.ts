@@ -9,7 +9,7 @@ import { decrypt, encrypt, signPayload, verifyPayload } from "@/lib/crypto";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { defineService } from "../service";
 
-/** PRD 6.12 / 10.4 / 10.5. Files are AES-256-GCM encrypted on disk, metadata lives in Postgres. */
+/** Files are AES-256-GCM encrypted on disk, metadata lives in Postgres. */
 
 export const ATTACHMENT_URL_TTL_MS = 5 * 60_000;
 const PURPOSE = "attachment";

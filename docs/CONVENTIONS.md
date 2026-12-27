@@ -29,7 +29,7 @@
 - EVERY query in a service filters `eq(table.householdId, ctx.householdId)`. Soft-deletable tables also `isNull(table.deletedAt)`. Update/delete `where` includes household_id too.
 - Write services call `record(entity, id, op, before, after)` once per mutated row (op: create|update|delete|restore). Soft delete = `update` deletedAt + `record(..., "delete", before, after)`.
 - Never import `db` in pages/components/adapters for business data; go through a service. Pre-auth flows (login/register) are the only non-`defineService` exceptions.
-- Permission action strings: `<entity>.<verb>` (`transaction.create`). `checkPermission` in `src/server/permissions.ts` is the single hook (agent denied until Phase 5).
+- Permission action strings: `<entity>.<verb>` (`transaction.create`). `checkPermission` in `src/server/permissions.ts` is the single hook.
 - Roles: viewer cannot call `write: true` services (enforced by `defineService`). Owner/admin-only operations check `ctx.role` inside the handler and throw `ForbiddenError`.
 - Throw typed errors only (`NotFoundError`, `ForbiddenError`, `ValidationError`, `ConflictError`, `RateLimitedError`). Cross-tenant ids look like `NotFoundError`, never `ForbiddenError`.
 - Zod 4 (`import { z } from "zod"`): `z.uuid()`, `z.email()`. Validate all input in the service `input` schema.
@@ -43,14 +43,14 @@
 - Store `bigint` minor units (`bigint("amount", { mode: "bigint" })`) + `currency` text code. Signed: negative = outflow. NEVER float/number for money.
 - Use `src/lib/money.ts`: `toMinor`, `fromMinor`, `convert(minor, fromDecimals, toDecimals, rate)`, `format`. Rounding is half-even. Decimals come from the `currency` table.
 - Render amounts only through `<Money minor currency decimals />` (`src/components/money.tsx`); it honors privacy mode. Pass bigint to the client as a string.
-- Business money tables also store `amount_base`, `fx_rate`, `fx_rate_date`, `fx_rate_source` (PRD 4.2).
+- Business money tables also store `amount_base`, `fx_rate`, `fx_rate_date`, `fx_rate_source`.
 
 ## Dates and time
 - Calendar dates (transaction date) = `date("...", { mode: "string" })`, "YYYY-MM-DD", no zone. Timestamps = `timestamptz` UTC.
 - Period math only via `src/lib/dates.ts` (`todayInTz`, `periodRange`, `periodDates`) with `household.timezone` and `household.firstDayOfWeek`. Never use `new Date().getMonth()` etc.
 
 ## UI
-- Tailwind 4 + shadcn components in `src/components/ui`. Accent = emerald via `primary`. Use semantic tokens (`bg-background`, `text-muted-foreground`), no hard-coded colors. Mobile first; bottom nav on `<md`.
+- Tailwind 4 + shadcn components in `src/components/ui`. Ultramarine is `primary`, highlighter yellow is `accent`. Use semantic tokens (`bg-background`, `text-muted-foreground`), no hard-coded colors. Mobile first; bottom nav on `<md`.
 - Copy: lightly dry and self-deprecating on empty states and headers; plain and neutral on errors and anything involving money.
 
 ## Run

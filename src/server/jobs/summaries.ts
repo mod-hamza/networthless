@@ -3,7 +3,7 @@ import { emitEvent } from "./events";
 import { register } from "./registry";
 import { runForHouseholds } from "./system";
 
-/** Scheduled summaries (PRD 6.15). UTC cron like every other job. The orchestrator calls registerSummaryJobs() once at startup. */
+/** Scheduled summaries. UTC cron like every other job. registerSummaryJobs() is called once at startup. */
 export const SUMMARY_JOBS = {
   "summary.weekly": "0 8 * * 1",
   "summary.monthly": "0 8 1 * *",

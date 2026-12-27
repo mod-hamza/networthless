@@ -163,7 +163,7 @@ export async function deleteTemplateAction(id: string): Promise<{ id: string } |
 }
 
 /* ---------------------------------------------------------------- */
-/* Natural-language entry through the agent (PRD 9.7)                 */
+/* Natural-language entry through the agent                 */
 /* ---------------------------------------------------------------- */
 
 export type AgentEntryResult =

@@ -47,7 +47,7 @@ export const updateHousehold = defineService({
     if (input.baseCurrency !== undefined && input.baseCurrency !== before.baseCurrency) {
       const [c] = await tx.select().from(currency).where(eq(currency.code, input.baseCurrency));
       if (!c) throw new ValidationError("Unknown currency");
-      // Phase 1+: block once transactions exist (PRD 4.2). Hook point for that check:
+      // Phase 1+: block once transactions exist. Hook point for that check:
       if (await baseCurrencyLocked(ctx.householdId)) throw new ConflictError("Base currency is locked after the first transaction");
     }
 

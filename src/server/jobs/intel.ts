@@ -3,7 +3,7 @@ import { scanDuplicates } from "@/server/services/duplicates";
 import { register } from "./registry";
 import { runForHouseholds } from "./system";
 
-/** Daily intelligence jobs (PRD 6.13). The orchestrator calls this once at startup. */
+/** Daily intelligence jobs. Called once at startup. */
 export const INTEL_JOBS = {
   "duplicates.scan": "30 3 * * *",
   "anomalies.scan": "45 3 * * *",

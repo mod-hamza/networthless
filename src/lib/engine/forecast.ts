@@ -3,7 +3,7 @@ import { divHalfEven } from "./debt";
 import { occurrences, type RecurrenceRule } from "./recurrence";
 
 /**
- * Cash-flow forecast + what-if scenarios (PRD 6.7). Money = bigint minor units, signed (negative = outflow).
+ * Cash-flow forecast + what-if scenarios. Money = bigint minor units, signed (negative = outflow).
  * Day t (1-based count of days elapsed, inclusive) is date startDate + t - 1. Balances are as of the START of
  * startDate; scheduled items dated on a day apply that day. Variable spend: `variableDailyMean` (positive = spend per
  * day) is subtracted every day; the band is +/- 1.28 * std * sqrt(t) (about an 80% interval), applied to the total.

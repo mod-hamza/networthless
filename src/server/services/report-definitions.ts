@@ -215,7 +215,7 @@ export async function runSavedReport(ctx: Context, id: string) {
 
 export type SavedReportWidget = { id: string; widgetType: string; name: string; chartType: ReportChartType };
 
-/** Registry hook for the dashboard: one widget per saved report. The orchestrator wires these in. */
+/** Registry hook for the dashboard: one widget per saved report.  */
 export async function savedReportWidgets(ctx: Context): Promise<SavedReportWidget[]> {
   const list = await listReportDefinitions(ctx, {});
   return list.map((r) => ({ id: r.id, widgetType: `saved-report:${r.id}`, name: r.name, chartType: r.chartType }));

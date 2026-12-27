@@ -1,6 +1,6 @@
 # UI kit
 
-Linear-clean, small motion. All motion respects `prefers-reduced-motion` (`useReducedMotion`, `MotionConfig reducedMotion="user"`, CSS `motion-reduce:`).
+Receipt-inspired: ultramarine, highlighter yellow, ruled blocks, mono figures. Small motion. All motion respects `prefers-reduced-motion` (`useReducedMotion`, `MotionConfig reducedMotion="user"`, CSS `motion-reduce:`).
 
 ## Animations
 - `<Anim name loop? size? staticFrame? onComplete? />` (`components/anim/lottie.tsx`). Names: `empty-wallet coin-drop confetti-burst loading-coin sad-piggy check-pop`. JSON in `public/lottie/`, fetched lazily and cached. Reduced motion: one static frame (`staticFrame`, default 0).

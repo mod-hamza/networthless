@@ -34,7 +34,7 @@ export default async function ProjectsPage() {
             const cur = p.budgetCurrency;
             return (
               <Link key={p.id} href={`/projects/${p.id}`} className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
-                <Card className="h-full transition-colors hover:bg-accent/40">
+                <Card className="h-full transition-colors hover:bg-secondary">
                   <CardHeader className="gap-2">
                     <div className="flex items-start justify-between gap-2">
                       <CardTitle className="truncate text-base">{p.name}</CardTitle>

@@ -1,5 +1,5 @@
 /**
- * Debt payoff + loan extra-payment math (PRD 6.7, 6.9). Money = bigint minor units, rates = APR basis points.
+ * Debt payoff + loan extra-payment math. Money = bigint minor units, rates = APR basis points.
  * Monthly interest = balance * aprBps / 120000, rounded half-even, accrued before each month's payment.
  * Months are 1-based: payoffMonth 3 means the balance reaches zero in the third monthly payment.
  */

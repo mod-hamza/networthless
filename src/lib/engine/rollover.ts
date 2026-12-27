@@ -1,5 +1,5 @@
 /**
- * Budget rollover engine (PRD 6.5). Pure over (allocations, moves, spend). Money = bigint minor units.
+ * Budget rollover engine. Pure over (allocations, moves, spend). Money = bigint minor units.
  * available = allocated + carriedIn + movesIn - movesOut - spent
  * carry_surplus carries max(0, available); carry_both carries available (deficit too); reset carries 0.
  */

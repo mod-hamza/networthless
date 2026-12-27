@@ -1,5 +1,5 @@
 /**
- * Data-egress control (PRD 3.3): what a third-party provider may see.
+ * Data-egress control: what a third-party provider may see.
  * minimal  = payee + amount bucket only (default)
  * standard = minimal + date + notes
  * full     = standard + exact amount, currency and raw bank text

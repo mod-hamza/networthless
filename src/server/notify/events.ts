@@ -1,7 +1,7 @@
 import type { ChannelType, NotificationEvent } from "@/db/schema/notifications";
 
 /**
- * PRD 6.14 event types. Pure module with type-only imports: safe to import from client components
+ * Event types. Pure module with type-only imports: safe to import from client components
  * (the schema module itself must not reach the browser bundle).
  */
 export const EVENT_TYPES = [

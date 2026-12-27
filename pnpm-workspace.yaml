@@ -2,3 +2,12 @@ allowBuilds:
   esbuild: true
   sharp: true
   tesseract.js: true
+# Patched versions of transitive dependencies. Drop each once its parent requires it.
+overrides:
+  postcss@<8.5.23: ^8.5.23
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  hono@<4.13.26: ^4.13.26
+  '@hono/node-server@>=2.0.0 <2.1.6': ^2.1.6
+  vite@>=8.3.0 <8.3.7: ^8.3.7
+  semver@>=6.0.0 <6.3.2: ^6.3.2

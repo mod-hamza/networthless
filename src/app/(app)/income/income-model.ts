@@ -124,7 +124,7 @@ export function targetSummary(t: { fixedAmount?: string; percent?: string }, dec
 /** Variance comes in as minor-unit string. */
 export function varianceTone(variance: string): string {
   const v = BigInt(variance);
-  if (v > 0n) return "text-emerald-600 dark:text-emerald-400";
+  if (v > 0n) return "text-positive";
   if (v < 0n) return "text-destructive";
   return "text-muted-foreground";
 }

@@ -60,7 +60,8 @@ export async function register(rawInput: z.input<typeof registerInput>, meta: Re
 
   const passwordHash = await hashPassword(input.password);
   const result = await db.transaction(async (tx) => {
-    if (process.env.ALLOW_REGISTRATION === "false") {
+    // Closed after the first user unless explicitly opened: a fresh server must not take sign-ups from strangers.
+    if (process.env.ALLOW_REGISTRATION !== "true") {
       const [any] = await tx.select({ id: user.id }).from(user).limit(1);
       if (any) throw new ForbiddenError("Registration is closed");
     }

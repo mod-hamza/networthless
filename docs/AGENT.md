@@ -1,4 +1,4 @@
-# Agent (PRD 9)
+# Agent
 
 ## Architecture
 - `src/server/agent/tools.ts`: curated `TOOL_REGISTRY`. Each tool wraps a `defineService` export (zod input becomes the tool schema; writes add a required `rationale`). Output is bounded (lists cut to 50, strings to 500 chars) and secret-looking keys are redacted. Tools whose output holds user-controlled text are `untrusted: true`: result is `{untrusted: true, data}` and the run is flagged `sawUntrusted`.

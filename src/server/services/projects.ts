@@ -30,7 +30,7 @@ const fields = {
   endDate: dateStr.nullable().optional(),
   budgetAmount: minorIn.nullable().optional(),
   budgetCurrency: currencyCode.nullable().optional(),
-  /** DECISIONS 4: project spend counts toward normal budgets unless this is set. */
+  /** Project spend counts toward normal budgets unless this is set. */
   excludeFromBudgets: z.boolean().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
 };

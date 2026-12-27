@@ -26,7 +26,7 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 type OnboardingData = { step?: number; completed?: boolean };
 
-/** Base currency is fixed once any non-deleted transaction exists (PRD 4.2, re-base is not built). */
+/** Base currency is fixed once any non-deleted transaction exists. */
 export const isBaseCurrencyLocked = defineService({
   name: "onboarding.baseCurrencyLocked",
   action: "household.read",

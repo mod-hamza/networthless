@@ -52,7 +52,7 @@ function Frame({ title, children, className }: { title: string; children: ReactN
   return (
     <Card className={cn("h-full gap-3 overflow-hidden", className)}>
       <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col overflow-auto">{children}</CardContent>
     </Card>

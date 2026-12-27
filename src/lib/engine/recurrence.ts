@@ -1,7 +1,7 @@
 import { addDays, addMonths, daysInMonth, fmtDate, parseDate, weekday } from "./cal";
 
 /**
- * Recurrence rules (PRD 6.4). Dates are "YYYY-MM-DD". Weekdays: 0=Sun..6=Sat.
+ * Recurrence rules. Dates are "YYYY-MM-DD". Weekdays: 0=Sun..6=Sat.
  * - daily: every `interval` days from start.
  * - weekly: every `interval` weeks (weeks start Monday, anchored at the week of `start`); on byWeekday
  *   (default: start's weekday).

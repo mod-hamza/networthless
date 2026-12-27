@@ -1,6 +1,6 @@
 import { PERMISSION_ACTIONS, type PermissionAction, type PermissionLevel } from "@/db/schema/agent";
 
-/** Action types of the permission matrix (PRD 9.3). */
+/** Action types of the permission matrix. */
 export const ACTION_TYPES = PERMISSION_ACTIONS;
 export type { PermissionAction, PermissionLevel };
 

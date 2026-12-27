@@ -22,7 +22,7 @@ import { resolvePayee } from "./payees";
 import { confirmDraft, createTransaction, updateTransaction } from "./transactions";
 
 /**
- * PRD 6.11. Upload -> encrypted attachment -> queued job -> OCR -> payee -> categorize -> DRAFT transaction.
+ * Upload -> encrypted attachment -> queued job -> OCR -> payee -> categorize -> DRAFT transaction.
  * Nothing here ever confirms a transaction. Only confirmReceipt (a human action) does.
  */
 

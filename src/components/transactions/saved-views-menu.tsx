@@ -84,7 +84,7 @@ export function SavedViewsMenu({ views }: { views: SavedViewDTO[] }) {
             <div key={v.id} className="flex items-center gap-1 px-1">
               <Link
                 href={v.query ? `?${v.query}` : "?"}
-                className="min-w-0 flex-1 truncate rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                className="min-w-0 flex-1 truncate rounded-sm px-2 py-1.5 text-sm hover:bg-secondary"
               >
                 {v.name}
               </Link>

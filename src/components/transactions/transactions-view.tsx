@@ -163,7 +163,7 @@ export function TransactionsView({
         />
       ) : (
         <>
-          <div className="hidden rounded-xl border md:block">
+          <div className="hidden border-t-4 border-foreground bg-card md:block">
             <Table>
               <TableHeader>
                 {table.getHeaderGroups().map((hg) => (
@@ -203,7 +203,7 @@ export function TransactionsView({
                   tabIndex={0}
                   onClick={() => setOpenId(r.id)}
                   onKeyDown={(e) => e.key === "Enter" && setOpenId(r.id)}
-                  className="flex items-start gap-3 rounded-xl border p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex items-start gap-3 border-t-4 border-foreground bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
                     <Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select transaction" />

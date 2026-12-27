@@ -131,7 +131,7 @@ export function ChatPanel({ className, autoFocus }: { className?: string; autoFo
                   key={s}
                   type="button"
                   onClick={() => void send(s, false)}
-                  className="rounded-full border px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                  className="rounded-full border px-3 py-1.5 text-left text-sm transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                 >
                   {s}
                 </button>

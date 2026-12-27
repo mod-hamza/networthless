@@ -18,6 +18,7 @@ import {
   PiggyBankIcon,
   SettingsIcon,
   SparklesIcon,
+  Trash2Icon,
   TrendingUpIcon,
   WalletIcon,
 } from "lucide-react";
@@ -30,25 +31,28 @@ import { cn } from "@/lib/utils";
 /** Add one entry per top-level section as phases land. */
 // `mobile: true` items show in the bottom nav; the rest live under /more on phones.
 export const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon, mobile: true },
-  { href: "/transactions", label: "Transactions", icon: ArrowLeftRightIcon, mobile: true },
-  { href: "/accounts", label: "Accounts", icon: WalletIcon, mobile: true },
-  { href: "/budgets", label: "Budgets", icon: PiggyBankIcon, mobile: true },
-  { href: "/review", label: "Review", icon: InboxIcon, mobile: false },
-  { href: "/recurring", label: "Recurring", icon: CalendarClockIcon, mobile: false },
-  { href: "/income", label: "Income", icon: BanknoteIcon, mobile: false },
-  { href: "/goals", label: "Goals", icon: GoalIcon, mobile: false },
-  { href: "/planning", label: "Planning", icon: TrendingUpIcon, mobile: false },
-  { href: "/shared", label: "Shared", icon: HandCoinsIcon, mobile: false },
-  { href: "/projects", label: "Projects", icon: BriefcaseIcon, mobile: false },
-  { href: "/insights", label: "Insights", icon: LightbulbIcon, mobile: false },
-  { href: "/reports", label: "Reports", icon: ChartPieIcon, mobile: false },
-  { href: "/organize", label: "Organize", icon: FolderTreeIcon, mobile: false },
-  { href: "/rules", label: "Rules", icon: SparklesIcon, mobile: false },
-  { href: "/agent", label: "Agent", icon: BotIcon, mobile: false },
-  { href: "/net-worth", label: "Net worth", icon: LandmarkIcon, mobile: false },
-  { href: "/settings", label: "Settings", icon: SettingsIcon, mobile: false },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon, group: "Overview", mobile: true },
+  { href: "/net-worth", label: "Net worth", icon: LandmarkIcon, group: "Overview", mobile: false },
+  { href: "/insights", label: "Insights", icon: LightbulbIcon, group: "Overview", mobile: false },
+  { href: "/reports", label: "Reports", icon: ChartPieIcon, group: "Overview", mobile: false },
+  { href: "/accounts", label: "Accounts", icon: WalletIcon, group: "Money", mobile: true },
+  { href: "/transactions", label: "Transactions", icon: ArrowLeftRightIcon, group: "Money", mobile: true },
+  { href: "/income", label: "Income", icon: BanknoteIcon, group: "Money", mobile: false },
+  { href: "/recurring", label: "Recurring", icon: CalendarClockIcon, group: "Money", mobile: false },
+  { href: "/review", label: "Review", icon: InboxIcon, group: "Money", mobile: false },
+  { href: "/budgets", label: "Budgets", icon: PiggyBankIcon, group: "Plan", mobile: false },
+  { href: "/goals", label: "Goals", icon: GoalIcon, group: "Plan", mobile: false },
+  { href: "/planning", label: "Planning", icon: TrendingUpIcon, group: "Plan", mobile: false },
+  { href: "/projects", label: "Projects", icon: BriefcaseIcon, group: "Plan", mobile: false },
+  { href: "/shared", label: "Shared", icon: HandCoinsIcon, group: "Plan", mobile: false },
+  { href: "/agent", label: "Agent", icon: BotIcon, group: "Tools", mobile: true },
+  { href: "/rules", label: "Rules", icon: SparklesIcon, group: "Tools", mobile: false },
+  { href: "/organize", label: "Organize", icon: FolderTreeIcon, group: "Tools", mobile: false },
+  { href: "/trash", label: "Trash", icon: Trash2Icon, group: "Tools", mobile: false },
+  { href: "/settings", label: "Settings", icon: SettingsIcon, group: "Tools", mobile: false },
 ] as const;
+
+const GROUPS = ["Overview", "Money", "Plan", "Tools"] as const;
 
 const BOTTOM_ITEMS = [
   ...NAV_ITEMS.filter((i) => i.mobile),
@@ -59,31 +63,36 @@ export function SidebarNav() {
   const pathname = usePathname();
   const reduced = useReducedMotion();
   return (
-    <nav className="flex flex-col gap-1 p-3" aria-label="Main">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href || pathname.startsWith(`${href}/`);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative isolate flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-accent-foreground [&_svg]:size-4",
-              active && "font-medium text-accent-foreground",
-            )}
-          >
-            {active ? (
-              <motion.span
-                layoutId="nav-pill-side"
-                className="absolute inset-0 -z-10 rounded-md bg-accent"
-                transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }}
-              />
-            ) : null}
-            <Icon />
-            {label}
-          </Link>
-        );
-      })}
+    <nav className="flex min-h-0 flex-col overflow-y-auto px-3 pb-3" aria-label="Main">
+      {GROUPS.map((group) => (
+        <div key={group} className="flex flex-col">
+          <div className="mt-3 px-2.5 pb-1 text-xs opacity-80">{group}</div>
+          {NAV_ITEMS.filter((i) => i.group === group).map(({ href, label, icon: Icon }) => {
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative isolate flex items-center gap-2.5 rounded-full px-2.5 py-1 transition-colors [&_svg]:size-4",
+                  active ? "font-bold text-accent-foreground" : "hover:bg-white/10",
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="nav-pill-side"
+                    className="absolute inset-0 -z-10 rounded-full bg-accent"
+                    transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }}
+                  />
+                ) : null}
+                <Icon />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
@@ -93,7 +102,7 @@ export function BottomNav() {
   const reduced = useReducedMotion();
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       aria-label="Main"
     >
       {BOTTOM_ITEMS.map(({ href, label, icon: Icon }) => {
@@ -105,13 +114,13 @@ export function BottomNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "relative flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground [&_svg]:size-5",
-              active && "text-primary",
+              active && "font-bold text-foreground",
             )}
           >
             {active ? (
               <motion.span
                 layoutId="nav-pill-bottom"
-                className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-primary"
+                className="absolute inset-x-0 top-0 h-1 bg-primary"
                 transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }}
               />
             ) : null}

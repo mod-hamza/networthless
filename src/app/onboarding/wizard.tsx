@@ -436,7 +436,7 @@ function Choice<T extends string>({
           role="radio"
           aria-checked={value === it.id}
           onClick={() => onChange(it.id)}
-          className={cn("rounded-lg border p-3 text-left transition-colors", value === it.id ? "border-primary bg-primary/5" : "hover:bg-accent")}
+          className={cn("rounded-lg border p-3 text-left transition-colors", value === it.id ? "border-primary bg-primary/5" : "hover:bg-secondary")}
         >
           <span className="block text-sm font-medium">{it.title}</span>
           <span className="block text-xs text-muted-foreground">{it.body}</span>

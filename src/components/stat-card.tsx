@@ -35,7 +35,7 @@ export function StatCard({
     <Card className={cn("gap-1", className)}>
       <CardHeader>
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-3xl tabular-nums">
+        <CardTitle className="num text-2xl font-semibold">
           {children ?? (masked ? "••••" : format(n))}
         </CardTitle>
       </CardHeader>

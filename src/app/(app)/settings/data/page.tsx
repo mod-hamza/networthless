@@ -33,10 +33,10 @@ export default async function DataPage() {
         <CardContent className="space-y-3">
           <h2 className="font-medium">Export</h2>
           <div className="flex flex-wrap gap-2 text-sm">
-            <a className="inline-flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-accent [&_svg]:size-4" href="/api/export/transactions" download>
+            <a className="inline-flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-secondary [&_svg]:size-4" href="/api/export/transactions" download>
               <DownloadIcon /> Transactions (CSV)
             </a>
-            <a className="inline-flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-accent [&_svg]:size-4" href="/api/export/full" download>
+            <a className="inline-flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-secondary [&_svg]:size-4" href="/api/export/full" download>
               <DownloadIcon /> Everything (JSON)
             </a>
           </div>

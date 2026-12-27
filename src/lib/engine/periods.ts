@@ -1,6 +1,6 @@
 import { addDays, daysInMonth, diffDays, fmtDate, parseDate, weekday } from "./cal";
 
-/** Budget period generation (PRD 6.5). Ranges are inclusive on both ends, "YYYY-MM-DD", zone-free. */
+/** Budget period generation. Ranges are inclusive on both ends, "YYYY-MM-DD", zone-free. */
 export type PeriodRange = { start: string; end: string };
 
 export type PeriodSpec =

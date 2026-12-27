@@ -197,7 +197,7 @@ export function AddCategoriesDialog({
         ) : (
           <div className="max-h-72 space-y-1 overflow-y-auto rounded-md border p-2">
             {available.map((o) => (
-              <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent/50" style={{ paddingLeft: `${0.5 + o.depth * 1.25}rem` }}>
+              <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-secondary" style={{ paddingLeft: `${0.5 + o.depth * 1.25}rem` }}>
                 <Checkbox checked={picked.has(o.id)} onCheckedChange={(v) => toggle(o.id, v === true)} />
                 <span>{o.name}</span>
               </label>
