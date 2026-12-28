@@ -20,3 +20,5 @@ Put server-specific settings (proxy network, ports) in `docker-compose.override.
 ```sh
 journalctl -u networthless-cd -n 100
 ```
+
+Before each update the script takes an encrypted backup. Restoring one is covered in [BACKUP](../docs/BACKUP.md).
