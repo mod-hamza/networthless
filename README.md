@@ -199,6 +199,7 @@ docs/               Project documentation
 - [AGENT](docs/AGENT.md): agent architecture, permissions, rollback.
 - [MCP](docs/MCP.md) and [TELEGRAM](docs/TELEGRAM.md): integrations.
 - [BACKUP](docs/BACKUP.md): backups and restore.
+- [Deployment](deploy/README.md): auto-deploy on every push.
 - [EXPORT_SCHEMA](docs/EXPORT_SCHEMA.md): full JSON export, version 1.
 
 ## Contributing and security

@@ -1,0 +1,10 @@
+[Unit]
+Description=Net Worthless: deploy origin/main if it moved and CI passed
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/networthless
+ExecStart=/usr/bin/env bash /opt/networthless/deploy/cd.sh
+TimeoutStartSec=1800
